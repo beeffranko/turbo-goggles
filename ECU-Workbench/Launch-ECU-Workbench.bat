@@ -1,5 +1,5 @@
 @echo off
-rem ECU Workbench launcher (Windows): auto-update from GitHub, set up .venv, start http://localhost:8080, open the browser.
+rem ECU Workbench launcher (Windows, CRLF): auto-update from GitHub, set up .venv, start http://localhost:8080, open the browser.
 rem   set ECU_WORKBENCH_NO_UPDATE=1  to skip the git pull
 setlocal
 cd /d "%~dp0"
