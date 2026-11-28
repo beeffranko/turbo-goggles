@@ -279,7 +279,7 @@ ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}=
         <div class="muted" id="pfTargetNote"></div>
         <div class="row"><button class="btn" id="pfPreview">Preview changes</button><button class="btn warn" id="pfApply" disabled>Apply to working copy</button></div>
         <div id="pfPlan"></div>
-        <p class="muted">After applying: fix checksums before flashing. ME7 → ME7Sum button. MS43 checksums are not recalculated by this app yet; see the Map Editor warning.</p>
+        <div id="pfCs"></div>
       </div>
     </div>
   </div>
@@ -422,6 +422,7 @@ ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}=
 </main>
 <div id="toast"></div>
 <script src="/static/app.js"></script>
+<script src="/static/checksumui.js"></script>
 <script src="/static/photos.js"></script>
 <script src="/static/mapeditor.js"></script>
 <script src="/static/profiles.js"></script>

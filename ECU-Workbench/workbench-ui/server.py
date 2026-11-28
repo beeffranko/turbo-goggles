@@ -750,6 +750,8 @@ import mapeditor  # noqa: E402
 app.include_router(mapeditor.make_router(ROOT, safe_path))
 import profiles as profiles_mod  # noqa: E402
 app.include_router(profiles_mod.make_router(ROOT, safe_path))
+import checksums as checksums_mod  # noqa: E402
+app.include_router(checksums_mod.make_router(ROOT, safe_path, find_me7sum))
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

@@ -103,9 +103,7 @@
       ${vals.length ? `<span>range ${fmt(lo, d.dec)} … ${fmt(hi, d.dec)}</span>` : ""}</div></div>`;
     if (!wc) h += `<div class="ro">🔒 Read-only: this is a source bin. Edits go to a working copy in backups/. <button class="btn" id="meWC2">✎ Make working copy</button></div>`;
     if (d.eq_error) h += `<div class="ro">⚠ ${esc(d.eq_error)} — showing raw values; this item can't be edited by value.</div>`;
-    if (wc) h += S.bin.startsWith("ME7.5/")
-      ? `<div class="ro">⚠ Checksums are not updated as you edit. Fix them before flashing. <button class="btn warn" id="meSum">Fix checksums (ME7Sum)</button></div>`
-      : `<div class="ro">⚠ This editor does not recalculate MS43 checksums (cal CRC16 at 0x73FE0 + monitor sums). Don't flash an edited bin until a tool has corrected and verified them.</div>`;
+    h += `<div id="meCs"></div>`;
     if (d.kind === "flag") {
       h += `<div class="flagbox"><label><input type="checkbox" id="meFlag" ${d.values[0][0] ? "checked" : ""} ${editable() ? "" : "disabled"}> enabled</label><span class="muted">raw 0x${(d.raw[0][0] >>> 0).toString(16)}</span></div>`;
     } else {
@@ -134,18 +132,21 @@
     }
     m.innerHTML = h;
     $("#meWC2") && ($("#meWC2").onclick = () => $("#meWC").click());
-    $("#meSum") && ($("#meSum").onclick = async () => {
-      try {
-        const j = await post("/api/me7sum", { file: S.bin, fix: true });
-        if (j.output) { toast("Corrected copy: " + j.output.split("/").pop()); await loadFiles(j.output); S.bin = j.output; store.set("me.bin", j.output); openItem(S.item.i); }
-        else toast(j.returncode === 0 ? "No checksum errors found" : "ME7Sum reported uncorrectable errors — see ME7.5 Tools tab");
-      } catch (e) { toast(e.message); }
-    });
+    if (S.csFor === S.bin && S.csHtml) $("#meCs").innerHTML = S.csHtml, bindCs();
+    else refreshCs();
     $("#meUndo") && ($("#meUndo").onclick = undo);
     $$("[data-op]", m).forEach(b => b.onclick = () => applyOp(b.dataset.op));
     $("#meFlag") && ($("#meFlag").onchange = e => commit([{ r: 0, c: 0, value: e.target.checked ? 1 : 0 }]));
     paintSel();
   }
+
+  // ---------- checksum status (cached per bin, refreshed after edits) ----------
+  async function refreshCs() {
+    const bin = S.bin;
+    await window.csWidget($("#meCs"), bin, { onFixed: () => { S.csFor = null; refreshCs(); } });
+    if (S.bin === bin && $("#meCs")) { S.csFor = bin; S.csHtml = $("#meCs").innerHTML; }
+  }
+  function bindCs() { const b = $("#meCs [data-csfix]"); if (b) { S.csFor = null; refreshCs(); } }
   function chart(d) {
     const W = 760, H = 240, P = 34, vals = d.values.flat().filter(v => typeof v === "number");
     if (!vals.length) return "";
@@ -216,7 +217,7 @@
     if (!cells.length) return;
     try {
       const j = await post("/api/xdf/edit", { xdf: S.xdf, bin: S.bin, i: S.item.i, cells });
-      if (j.changes.length) { S.undo.push({ i: S.item.i, cells: j.changes.map(ch => ({ r: ch.r, c: ch.c, raw: ch.old })) }); S.changed.add(S.item.i); }
+      if (j.changes.length) { S.csFor = null; S.undo.push({ i: S.item.i, cells: j.changes.map(ch => ({ r: ch.r, c: ch.c, raw: ch.old })) }); S.changed.add(S.item.i); }
       const keep = S.sel, anc = S.anchor;
       await openItem(S.item.i); S.sel = keep; S.anchor = anc; paintSel();
       if (!j.changes.length) toast("No change (value already at the nearest representable step)");
@@ -224,7 +225,7 @@
   }
   async function undo() {
     const u = S.undo.pop(); if (!u) return toast("Nothing to undo");
-    try { await post("/api/xdf/edit", { xdf: S.xdf, bin: S.bin, i: u.i, cells: u.cells }); await openItem(u.i); toast("Undone"); }
+    try { await post("/api/xdf/edit", { xdf: S.xdf, bin: S.bin, i: u.i, cells: u.cells }); S.csFor = null; await openItem(u.i); toast("Undone"); }
     catch (e) { toast(e.message); }
   }
   function applyOp(op) {

@@ -88,3 +88,8 @@ pre{margin:0}.out,.cmd{background:#0a0d12;border:1px solid var(--line);border-ra
 .diagram .chip{fill:#12161d;stroke:#3a4452}
 .diagram .hot{fill:#f8514933;stroke:var(--bad)}
 .diagram .p1dot{fill:var(--acc)}
+
+/* checksum widget */
+.cs{padding:7px 10px;border-radius:6px;margin:8px 0;font-size:13px;border:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cs.ok{border-color:var(--ok);background:#23863622}.cs.bad{border-color:var(--bad);background:#f8514922}
+.csd summary{cursor:pointer;color:var(--mut);font-size:12px}.csd .tbl{font-size:11px}

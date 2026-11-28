@@ -167,6 +167,7 @@
         <td class="muted">${esc(e.why)}</td><td>${e.found ? `<button class="btn ghost" data-open="${e.i}">Map</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
       const wc = FILES.bins.find(f => f.path === $("#pfBin").value)?.workcopy;
       $("#pfApply").disabled = !wc || !n;
+      window.csWidget($("#pfCs"), $("#pfBin").value);
       $("#pfApply").title = wc ? "" : "Make a working copy first";
     } catch (e) { $("#pfPlan").innerHTML = `<div class="ro">⚠ ${esc(e.message)}</div>`; }
   };
