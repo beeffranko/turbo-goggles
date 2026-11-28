@@ -1,0 +1,352 @@
+{
+  "id": "bmw_ptcan",
+  "name": "BMW PT-CAN (ZF 8HP / 6HP + GWS)",
+  "bitrate": 500000,
+  "source": "Signal layouts copied from commaai/opendbc bmw_e9x_e8x.dbc (E8x/E9x PT-CAN).",
+  "caveats": [
+    "opendbc's BMW DBC describes E-series (E8x/E9x, 6HP/DKG era). Gen 1 8HP in F-series cars (F10/F30/X1 E84 late) uses F-series PT-CAN frames that differ in IDs and carry CRC/alive counters. Treat this profile as a starting point and edit IDs/signals from a capture of your donor car.",
+    "Checksum algorithms for these frames are not published in the DBC. Checksum type defaults to 'none'; pick an algorithm in the generator only once you have verified it against a real capture.",
+    "Shifter position codes (ShifterPosition raw values) are shown raw; map them to P/R/N/D from your own captures.",
+    "opendbc declares EngineTorque (0x0A8) as 12 bits signed with factor 0.03125 (max about \u00b164) but a range of \u00b11024. One of those is wrong; confirm the torque scaling from a capture before trusting torque-based shift pressure."
+  ],
+  "tx": [
+    {
+      "id": 170,
+      "name": "AccPedal",
+      "dlc": 8,
+      "period_ms": 10,
+      "checksum": {
+        "type": "none",
+        "byte": 0,
+        "add_id": false
+      },
+      "signals": [
+        {
+          "name": "Counter_170",
+          "start": 8,
+          "length": 4,
+          "intel": true,
+          "src": "counter",
+          "max": 14
+        },
+        {
+          "name": "AcceleratorPedalPercentage",
+          "start": 16,
+          "length": 16,
+          "intel": true,
+          "factor": 0.04,
+          "offset": 0,
+          "src": "pedal_pct",
+          "unit": "%"
+        },
+        {
+          "name": "EngineSpeed",
+          "start": 32,
+          "length": 16,
+          "intel": true,
+          "factor": 0.25,
+          "offset": 0,
+          "src": "rpm",
+          "unit": "rpm"
+        },
+        {
+          "name": "AcceleratorPedalPressed",
+          "start": 52,
+          "length": 1,
+          "intel": false,
+          "src": "pedal_pressed"
+        },
+        {
+          "name": "KickDownPressed",
+          "start": 53,
+          "length": 1,
+          "intel": false,
+          "src": "kickdown"
+        }
+      ]
+    },
+    {
+      "id": 168,
+      "name": "EngineAndBrake",
+      "dlc": 8,
+      "period_ms": 10,
+      "checksum": {
+        "type": "none",
+        "byte": 0,
+        "add_id": false
+      },
+      "signals": [
+        {
+          "name": "ALIV_TORQ_1_DME",
+          "start": 8,
+          "length": 4,
+          "intel": true,
+          "src": "counter",
+          "max": 14
+        },
+        {
+          "name": "EngineTorque",
+          "start": 12,
+          "length": 12,
+          "intel": true,
+          "signed": true,
+          "factor": 0.03125,
+          "offset": 0,
+          "src": "torque_nm",
+          "unit": "Nm?"
+        },
+        {
+          "name": "EngineTorqueWoInterv",
+          "start": 24,
+          "length": 16,
+          "intel": true,
+          "signed": true,
+          "factor": 0.03125,
+          "offset": 0,
+          "src": "torque_nm",
+          "unit": "Nm?"
+        },
+        {
+          "name": "BrakePressed",
+          "start": 61,
+          "length": 1,
+          "intel": false,
+          "src": "brake"
+        }
+      ]
+    },
+    {
+      "id": 169,
+      "name": "Torque2",
+      "dlc": 8,
+      "period_ms": 20,
+      "checksum": {
+        "type": "none",
+        "byte": 0,
+        "add_id": false
+      },
+      "signals": [
+        {
+          "name": "ALIV_TORQ_2_DME",
+          "start": 8,
+          "length": 4,
+          "intel": true,
+          "src": "counter",
+          "max": 14
+        },
+        {
+          "name": "TORQ_AVL_MIN",
+          "start": 16,
+          "length": 12,
+          "intel": true,
+          "signed": true,
+          "factor": 0.5,
+          "offset": 0,
+          "src": "torque_min_nm",
+          "unit": "Nm"
+        },
+        {
+          "name": "TORQ_AVL_MAX",
+          "start": 28,
+          "length": 12,
+          "intel": true,
+          "signed": true,
+          "factor": 0.5,
+          "offset": 0,
+          "src": "torque_max_nm",
+          "unit": "Nm"
+        }
+      ]
+    },
+    {
+      "id": 464,
+      "name": "EngineData",
+      "dlc": 8,
+      "period_ms": 200,
+      "checksum": {
+        "type": "none",
+        "byte": 0,
+        "add_id": false
+      },
+      "signals": [
+        {
+          "name": "TEMP_ENG",
+          "start": 0,
+          "length": 8,
+          "intel": true,
+          "factor": 1,
+          "offset": -48,
+          "src": "coolant_c",
+          "unit": "C"
+        },
+        {
+          "name": "TEMP_EOI",
+          "start": 8,
+          "length": 8,
+          "intel": true,
+          "factor": 1,
+          "offset": -48,
+          "src": "oil_c",
+          "unit": "C"
+        },
+        {
+          "name": "Counter_464",
+          "start": 16,
+          "length": 4,
+          "intel": true,
+          "src": "counter",
+          "max": 14
+        },
+        {
+          "name": "ST_ENG_RUN",
+          "start": 20,
+          "length": 2,
+          "intel": true,
+          "src": "engine_running"
+        },
+        {
+          "name": "AIP_ENG",
+          "start": 24,
+          "length": 8,
+          "intel": true,
+          "factor": 2,
+          "offset": 598,
+          "src": "baro_hpa",
+          "unit": "hPa"
+        },
+        {
+          "name": "RPM_IDLG_TAR",
+          "start": 56,
+          "length": 8,
+          "intel": true,
+          "factor": 5,
+          "offset": 0,
+          "src": "const",
+          "value": 750,
+          "unit": "rpm"
+        }
+      ]
+    }
+  ],
+  "rx": [
+    {
+      "id": 408,
+      "name": "GearSelectorSwitch (GWS)",
+      "signals": [
+        {
+          "name": "Counter_408",
+          "start": 0,
+          "length": 4,
+          "intel": true
+        },
+        {
+          "name": "m3ShifterPosition",
+          "start": 4,
+          "length": 4,
+          "intel": true
+        },
+        {
+          "name": "ShifterPosition",
+          "start": 12,
+          "length": 4,
+          "intel": true
+        },
+        {
+          "name": "ParkButtonFirst",
+          "start": 24,
+          "length": 2,
+          "intel": true
+        },
+        {
+          "name": "SideButton",
+          "start": 28,
+          "length": 2,
+          "intel": true
+        },
+        {
+          "name": "SportButtonPressed",
+          "start": 34,
+          "length": 2,
+          "intel": true
+        }
+      ]
+    },
+    {
+      "id": 466,
+      "name": "TransmissionDataDisplay (EGS)",
+      "signals": [
+        {
+          "name": "ShiftLeverPosition",
+          "start": 0,
+          "length": 4,
+          "intel": true
+        },
+        {
+          "name": "GearAct",
+          "start": 12,
+          "length": 4,
+          "intel": true,
+          "offset": -4
+        },
+        {
+          "name": "SportButtonState",
+          "start": 26,
+          "length": 1,
+          "intel": true
+        },
+        {
+          "name": "ShiftLeverMode",
+          "start": 32,
+          "length": 2,
+          "intel": true
+        }
+      ]
+    },
+    {
+      "id": 186,
+      "name": "TransmissionData (EGS)",
+      "signals": [
+        {
+          "name": "GearTar",
+          "start": 0,
+          "length": 4,
+          "intel": true,
+          "offset": -4
+        },
+        {
+          "name": "Shifting",
+          "start": 4,
+          "length": 1,
+          "intel": true
+        },
+        {
+          "name": "GearRatio",
+          "start": 8,
+          "length": 8,
+          "intel": true,
+          "factor": 0.05
+        },
+        {
+          "name": "OutputShaftSpeed",
+          "start": 24,
+          "length": 16,
+          "intel": true,
+          "signed": true,
+          "factor": 0.125
+        }
+      ]
+    },
+    {
+      "id": 418,
+      "name": "TransmissionData2 (EGS)",
+      "signals": [
+        {
+          "name": "ManualMode",
+          "start": 50,
+          "length": 1,
+          "intel": false
+        }
+      ]
+    }
+  ]
+}

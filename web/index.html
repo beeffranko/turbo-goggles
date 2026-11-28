@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TCU Workbench</title>
+  <link rel="stylesheet" href="/web/styles.css">
+</head>
+<body>
+<div class="app">
+  <nav id="nav">
+    <div class="brand">⚙ TCU Workbench<small>Standalone transmission bench</small></div>
+    <div class="sec">Workbench</div>
+    <button data-page="dashboard">Dashboard</button>
+    <button data-page="setup">Repositories <span class="dot" id="dot-setup"></span></button>
+    <button data-page="hardware">Hardware <span class="dot" id="dot-hw"></span></button>
+    <div class="sec">Wizards</div>
+    <button data-page="wiz-zf">A · ZF 8HP45/70</button>
+    <button data-page="wiz-gm">B · GM 6L80/6L90</button>
+    <button data-page="wiz-nag">C · Merc 722.6 NAG52</button>
+    <div class="sec">Tools</div>
+    <button data-page="bench">CAN Bench <span class="dot" id="dot-can"></span></button>
+    <button data-page="bridge">Bridge Generator</button>
+    <button data-page="dbc">DBC Browser</button>
+    <button data-page="manual">Manual-Auth Tools</button>
+  </nav>
+  <main id="main"></main>
+</div>
+<script src="/web/diagrams.js"></script>
+<script src="/web/app.js"></script>
+</body>
+</html>
