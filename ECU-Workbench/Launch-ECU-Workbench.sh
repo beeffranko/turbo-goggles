@@ -12,11 +12,15 @@ if curl -fs "$URL/api/status" >/dev/null 2>&1; then
   exit 0
 fi
 
-# ---- auto-update (only when this folder is a git clone, and only fast-forward) ----
-if [ "${ECU_WORKBENCH_NO_UPDATE:-}" != "1" ] && command -v git >/dev/null && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  echo "Checking for updates…"
-  if git pull --ff-only --quiet; then echo "Up to date."; else echo "Update skipped (offline, or local changes) — starting the current version."; fi
-fi
+# ---- auto-update (git clone only, fast-forward only). bash reads scripts incrementally and a pull may rewrite
+#      this file, so the update and the re-exec are one brace group: parsed in full before it runs.
+if [ "${ECU_WORKBENCH_NO_UPDATE:-}" != "1" ] && [ "${ECU_WORKBENCH_UPDATED:-}" != "1" ]; then {
+  if command -v git >/dev/null && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "Checking for updates…"
+    git pull --ff-only --quiet || echo "Update skipped (offline, or local changes) — starting the current version."
+  fi
+  ECU_WORKBENCH_UPDATED=1 exec bash "$0" "$@"
+}; fi
 
 PY=$(command -v python3 || command -v python) || { echo "Python 3.10+ is required"; exit 1; }
 [ -d .venv ] || { echo "Creating .venv…"; "$PY" -m venv .venv; }

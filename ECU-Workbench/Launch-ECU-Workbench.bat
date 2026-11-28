@@ -8,12 +8,15 @@ set URL=http://localhost:%WORKBENCH_PORT%
 
 curl -fs %URL%/api/status >nul 2>&1 && (echo ECU Workbench already running at %URL% & start "" %URL% & exit /b 0)
 
-rem ---- auto-update (only when this folder is a git clone, and only fast-forward) ----
-if not "%ECU_WORKBENCH_NO_UPDATE%"=="1" (
+rem ---- auto-update (git clone only, fast-forward only). The whole update + relaunch sits in ONE block, which
+rem      cmd parses before running, then control jumps to a fresh copy of this file, because a pull may rewrite it.
+if not "%ECU_WORKBENCH_NO_UPDATE%"=="1" if not "%ECU_WORKBENCH_UPDATED%"=="1" (
   where git >nul 2>&1 && git rev-parse --is-inside-work-tree >nul 2>&1 && (
     echo Checking for updates ...
-    git pull --ff-only --quiet && echo Up to date. || echo Update skipped ^(offline, or local changes^) - starting the current version.
+    git pull --ff-only --quiet || echo Update skipped ^(offline, or local changes^) - starting the current version.
   )
+  set ECU_WORKBENCH_UPDATED=1
+  "%~f0" %*
 )
 
 set PY=
