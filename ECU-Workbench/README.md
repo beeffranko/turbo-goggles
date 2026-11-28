@@ -39,6 +39,43 @@ ECU-Workbench/
 Cloned repos, backups and local config are git-ignored. Only the workbench itself is versioned.
 
 
+## From bench to tuned: the flow
+
+1. **⚙ Run / update setup** once. It downloads repos and tools, including C167BootTool for ME7 boot mode.
+2. **COM / FTDI**: plug in the cable, confirm it's FTDI, set latency to 1 ms.
+3. **Wizard A / B**: bench-wire the ECU (photos + pin markers), boot-mode pin for ME7.5.
+4. **Flash → step 1: read the ECU.** This is mandatory. Writing stays locked until a full read is in `backups/`. Copy it off the PC too.
+5. **Tune Profiles**: enter your parts → *Preview* → make a working copy → *Apply*. MS43 checksums are fixed automatically.
+6. **Map Editor**: fine-tune any map. Watch the checksum status and press *Fix checksums* after edits.
+7. **Flash → step 3**: ME7.5 writes over boot mode with full readback verify. MS43 prepares a flash-ready file, then you write it with MS4X Flasher.
+
+The server refuses to write unless: an ECU read exists, the image is the right size, checksums are valid, and you typed `FLASH`.
+Every read/write/prepare is logged with SHA-256 hashes in `flash-log.jsonl`.
+
+## Checksums
+
+| ECU | How | Verified against |
+|---|---|---|
+| MS43 (430069, MS43X001) | built-in: 3× CRC16 (boot/program/cal) + 2× additive32 monitor sums, ranges read from the image's own descriptors | all 23 stock bins (`tests/test_ms43_checksum.py`) |
+| ME7.x | ME7Sum (open source) | ME7Sum's own test corpus |
+
+MS43 parameters are credited to the MIT-licensed reference in KingAiCodeForge/tunerpro-xdf-bin-cli-map-editor (citing the ms4x.net wiki).
+One file in the ms4x-net/ms43 repo (`E39_M54B25_EU4_LHD`) ships with a stale calibration CRC. The checker flags it, and Fix repairs exactly those 2 bytes.
+
+## Flash
+
+* **ME7.5:** boot-mode read / write / verify through HaniCore's `hanicore_me7boot.py` + EcuProg7/C167BootTool, output streamed live.
+  Writes always do a full readback verify. Bosch images must pass ME7Sum. HaniCore release images are written as-is.
+* **MS43:** MS4X Flasher does the K-line read and write, and checks checksums again. This app checks the image (size, OSID, all five checksums),
+  confirms you picked your original ECU read, warns when the software ID changes (e.g. 430069 → 43X001 = full write), and saves a
+  flash-ready copy with its SHA-256 to `MS43/flash-ready/`.
+* **Not tested on hardware from here.** The flash paths were tested up to the point where the tool is started. Do your first
+  read on the bench, and keep the backup before you ever write.
+
+## Tests
+
+`python workbench-ui/tests/test_xdf.py`, `test_profiles.py`, `test_ms43_checksum.py` (run from `ECU-Workbench/` after setup).
+
 ## One-click launch (GUI wizard app)
 
 Double-click **`Launch-ECU-Workbench.sh`** (Linux/macOS) or **`Launch-ECU-Workbench.bat`** (Windows).
@@ -72,6 +109,8 @@ Top-bar **⚙ Run / update setup** streams a live progress bar while it clones/u
   record next to it.
 * Parts library (`workbench-ui/partslib/parts.json`): every value cites its source (most are read from the MS43X base bins).
   Profiles save locally (`profiles/`, git-ignored) and export/import as JSON. Imported profiles are tagged with where they came from.
+* Also: injector dead time from data-sheet points, soft/hard rev limiter per gear (MT/AT), and boost target per gear. Limits,
+  launch rpm and overboost cut always round **down** to the map step.
 * Tests: `python workbench-ui/tests/test_profiles.py`. A stock profile makes 0 byte changes on all 5 MS43X001 base bins.
 
 ## Built-in Map Editor (TunerPro replacement)
@@ -87,9 +126,8 @@ No TunerPro needed.
 * Engine: `workbench-ui/xdf.py` (safe equation evaluator; no `eval`). Regression test: `python workbench-ui/tests/test_xdf.py`
   round-trips all 65,180 cells of the MS430069 and MS43X001 XDFs byte-for-byte.
 
-**Checksums:** for ME7.5 working copies there is a one-click **Fix checksums (ME7Sum)**.
-The MS43 calibration CRC16 (at 0x73FE0) and the monitor sums are **not** recalculated yet. The exact algorithm
-wasn't identified against the 18 stock bins, so don't flash an edited MS43 bin until a tool has corrected and verified them.
+**Checksums:** a live status is shown under every map: ✓ valid / ✗ invalid. **Fix checksums** repairs a working copy:
+MS43 uses the built-in `ms43_checksum.py` (all five records), ME7 uses ME7Sum.
 
 ## Dashboard
 

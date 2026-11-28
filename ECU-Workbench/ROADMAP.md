@@ -11,10 +11,10 @@ TCU Workbench (NAG52 / 8HP / 6L80). Eventually it's one app.
 | Setup / downloader, cable scanner, wizards, photos | ✅ done | yes |
 | Map Editor (TunerPro replacement) | ✅ done, 65k-cell round-trip test | yes |
 | ME7 checksums | ✅ via ME7Sum → 🔜 own Python port | yes (ME7Sum test corpus) |
-| MS43 checksums (cal CRC16 @0x73FE0 + monitor sums) | ❌ algorithm not identified | yes, once known (18 stock bins) |
-| Part profiles → calculators → map changes | ✅ MS43X001 + ME7 KRKTE; next: dead times, MAF scaling, boost tables | yes |
-| Read ECU over cable (ME7 K-line, MS43) | 🔜 read-only first | **no — bench test** |
-| Write/flash ECU, boot-mode EEPROM | later, after reads are proven | **no — bench test** |
+| MS43 checksums (3× CRC16 + 2× additive32) | ✅ verified on all 23 stock bins, auto-fix on apply | yes |
+| Part profiles → calculators → map changes | ✅ MS43X001 (injectors, dead time, load/MAP, boost by gear, limits, launch) + ME7 KRKTE | yes |
+| Flash: ME7.5 boot-mode R/W/verify, MS43 via MS4X Flasher | ✅ built with server-side gates; **first run on your bench** | **no — bench test** |
+| Own K-line flasher (no MS4X/NefMoto), 95040 EEPROM | later, after bench reads are proven | **no — bench test** |
 | Live data / logging | later | **no — bench test** |
 
 ## Part profiles (the tune flow)
