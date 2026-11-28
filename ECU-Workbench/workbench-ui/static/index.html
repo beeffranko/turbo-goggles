@@ -6,6 +6,7 @@
 <title>ECU Workbench</title>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/photos.css">
+<link rel="stylesheet" href="/static/mapeditor.css">
 </head>
 <body>
 <header>
@@ -15,6 +16,7 @@
     <button data-tab="ports">COM / FTDI</button>
     <button data-tab="wizA">Wizard A · ME7.5</button>
     <button data-tab="wizB">Wizard B · MS43</button>
+    <button data-tab="mapedit">Map Editor</button>
     <button data-tab="me7">ME7.5 Tools</button>
     <button data-tab="ms43">MS43 Tools</button>
     <button data-tab="calc">Calculators</button>
@@ -250,6 +252,24 @@ ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}=
   </div>
 </section>
 
+<!-- ================= MAP EDITOR ================= -->
+<section id="mapedit" class="tab">
+  <div class="me">
+    <div class="side card">
+      <label class="muted">Definition (XDF)</label><select id="meXdf"></select>
+      <label class="muted">Bin</label><select id="meBin"></select>
+      <button class="btn" id="meWC">✎ Make working copy</button>
+      <div class="row" style="margin:0"><select id="meCmp" class="grow"></select><button class="btn ghost" id="meCmpGo">Diff</button></div>
+      <input id="meSearch" placeholder="search maps… (e.g. ignition, rpm limit, iga)">
+      <select id="meCat"></select>
+      <div class="kinds seg"><button data-kind="all" class="on">All</button><button data-kind="table">Tables</button><button data-kind="constant">Consts</button><button data-kind="changed">Changed</button></div>
+      <div class="muted" id="meCount"></div>
+      <div class="list" id="meList"></div>
+    </div>
+    <div class="card" id="meMain"><div class="empty">Pick a map on the left.</div></div>
+  </div>
+</section>
+
 <!-- ================= ME7.5 ================= -->
 <section id="me7" class="tab">
   <div class="grid2">
@@ -370,5 +390,6 @@ ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}=
 <div id="toast"></div>
 <script src="/static/app.js"></script>
 <script src="/static/photos.js"></script>
+<script src="/static/mapeditor.js"></script>
 </body>
 </html>

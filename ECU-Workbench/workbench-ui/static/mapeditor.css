@@ -1,0 +1,34 @@
+/* ---- built-in map editor ---- */
+.me{display:grid;grid-template-columns:330px 1fr;gap:14px;align-items:start}
+@media(max-width:900px){.me{grid-template-columns:1fr}}
+.me .side{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;gap:8px}
+.me .side select,.me .side input{width:100%}
+.me .list{overflow:auto;flex:1;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:200px}
+.me .li{padding:6px 9px;border-bottom:1px solid var(--line);cursor:pointer}
+.me .li:hover{background:var(--panel2)}.me .li.on{background:#1f6feb2e;border-left:3px solid var(--acc)}
+.me .li .t{font:12px ui-monospace,monospace;color:var(--txt);word-break:break-all}
+.me .li .d{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me .li .k{font-size:10px;color:var(--mut);float:right}
+.me .li.chg .t::before{content:"● ";color:var(--warn)}
+.kinds{display:flex;gap:4px}.kinds button{flex:1}
+.mehead h2{font:600 15px ui-monospace,monospace;margin:0 0 4px;word-break:break-all}
+.meta{font-size:12px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap;margin:6px 0}
+.meta code{font-size:11px}
+.ro{background:#d2992222;border:1px solid var(--warn);color:var(--txt);padding:6px 10px;border-radius:6px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.tools input{width:90px}
+.gridwrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+table.mg{border-collapse:collapse;font:12px ui-monospace,monospace;user-select:none}
+table.mg th,table.mg td{border:1px solid #0e1116;padding:3px 7px;text-align:right;min-width:52px;white-space:nowrap}
+table.mg th{background:var(--panel2);color:var(--mut);position:sticky;top:0;z-index:2;font-weight:500}
+table.mg th.yh{position:sticky;left:0;z-index:1}
+table.mg th.corner{left:0;z-index:3;font-size:10px;text-align:left}
+table.mg td{color:#0b0f14;cursor:cell}
+table.mg td.chg{outline:2px solid #ffb000;outline-offset:-2px;font-weight:700}
+table.mg td.sel{box-shadow:inset 0 0 0 2px #fff;}
+table.mg td.na{color:var(--mut);background:var(--bg)}
+table.mg td input{width:70px;font:12px ui-monospace,monospace;padding:1px 3px;text-align:right}
+.chart{width:100%;height:240px;margin-top:10px;background:#0a0d12;border:1px solid var(--line);border-radius:8px}
+.chart text{fill:var(--mut);font:10px ui-monospace,monospace}
+.empty{color:var(--mut);padding:40px;text-align:center}
+.flagbox{display:flex;align-items:center;gap:10px;font-size:14px;padding:12px}

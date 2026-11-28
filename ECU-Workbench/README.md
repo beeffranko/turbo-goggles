@@ -56,6 +56,24 @@ Top-bar **⚙ Run / update setup** streams a live progress bar while it clones/u
 * `me7_95040` read/write command strings are **editable templates** (flags vary by build); run the tool with no args to confirm its syntax.
 * MS43 pin numbers in Wizard B are the community values you supplied, shown for visual guidance and flagged **UNVERIFIED** — verify against the ms4x.net wiki / BMW ETM.
 
+
+## Built-in Map Editor (TunerPro replacement)
+
+**Map Editor** tab: open any XDF + bin and browse, search, view and edit every table, constant and flag.
+No TunerPro needed.
+
+* Heat-mapped grid with real axis values, plus a line graph (one line per row)
+* Multi-cell select (drag / Shift+click / Shift+arrows), with set / add / scale % / interpolate / revert to original
+* Type-to-edit, undo, and highlighting of changed cells against the original stock bin
+* **Diff**: compare two bins and list exactly which maps differ
+* Stock bins are read-only. Edits go to a working copy in `ME7.5/backups` or `MS43/backups`
+* Engine: `workbench-ui/xdf.py` (safe equation evaluator; no `eval`). Regression test: `python workbench-ui/tests/test_xdf.py`
+  round-trips all 65,180 cells of the MS430069 and MS43X001 XDFs byte-for-byte.
+
+**Checksums:** for ME7.5 working copies there is a one-click **Fix checksums (ME7Sum)**.
+The MS43 calibration CRC16 (at 0x73FE0) and the monitor sums are **not** recalculated yet. The exact algorithm
+wasn't identified against the 18 stock bins, so don't flash an edited MS43 bin until a tool has corrected and verified them.
+
 ## Dashboard
 
 | Tab | What it does |

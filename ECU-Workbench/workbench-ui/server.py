@@ -725,6 +725,12 @@ def fetch_reference(slot: str):
     raise HTTPException(404, "no openly licensed match found on Commons — drop your own photo instead")
 
 
+# Built-in map editor (TunerPro-style XDF viewer/editor)
+sys.path.insert(0, str(UI_DIR))
+import mapeditor  # noqa: E402
+
+app.include_router(mapeditor.make_router(ROOT, safe_path))
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 if __name__ == "__main__":
