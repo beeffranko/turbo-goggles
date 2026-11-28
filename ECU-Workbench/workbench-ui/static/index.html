@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECU Workbench</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">ECU<span>Workbench</span></div>
+  <nav id="tabs">
+    <button data-tab="home" class="active">Overview</button>
+    <button data-tab="ports">COM / FTDI</button>
+    <button data-tab="me7">ME7.5 Bench</button>
+    <button data-tab="ms43">MS43 Bench</button>
+    <button data-tab="calc">M42B18 Calc</button>
+  </nav>
+</header>
+
+<main>
+<!-- ================= OVERVIEW ================= -->
+<section id="home" class="tab active">
+  <div class="grid2">
+    <div class="card">
+      <h2>Workbench status</h2>
+      <div id="sysinfo" class="muted">loading…</div>
+      <table class="tbl" id="repoTbl"><thead><tr><th>Repository</th><th>Path</th><th>Rev</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <h2>External tools</h2>
+      <p class="muted">Paths live in <code>workbench-ui/config.json</code>. Manual installers: <code>DOWNLOAD_LINKS.md</code>.</p>
+      <div id="toolCfg"></div>
+      <button class="btn" id="saveCfg">Save paths</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Files</h2>
+    <div class="row">
+      <select id="fileArea">
+        <option value="me7-backups">ME7.5 / backups</option>
+        <option value="me7-xdf-bins">ME7.5 / xdf-bins</option>
+        <option value="hanicore">ME7.5 / firmware-hanicore</option>
+        <option value="ms43-backups">MS43 / backups</option>
+        <option value="ms43-xdf-bins">MS43 / xdf-bins (MS430069 bins + XDFs)</option>
+        <option value="ms43x-firmware">MS43 / MS43X custom firmware</option>
+      </select>
+      <button class="btn ghost" id="openArea">Open folder</button>
+    </div>
+    <table class="tbl" id="fileTbl"><thead><tr><th>File</th><th>Size</th><th></th></tr></thead><tbody></tbody></table>
+  </div>
+</section>
+
+<!-- ================= PORTS ================= -->
+<section id="ports" class="tab">
+  <div class="card">
+    <div class="row between"><h2>Serial / COM ports</h2>
+      <div class="row"><label class="chk"><input type="checkbox" id="autoScan" checked> auto-refresh 2 s</label><button class="btn" id="scan">Scan now</button></div></div>
+    <div id="portList" class="ports"></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Windows — FTDI driver &amp; latency timer</h3>
+      <ol>
+        <li>Install FTDI <b>VCP</b> driver (CDM). Device Manager → Ports → <i>USB Serial Port (COMx)</i>.</li>
+        <li>Properties → Port Settings → Advanced:
+          <ul><li><b>Latency Timer = 1 ms</b> (default 16 ms). Required for NefMoto, ME7BootTool and MS4X Flasher stability.</li>
+          <li>COM number ≤ COM9 — some older tools (NefMoto, INPA) can't open COM10+.</li>
+          <li>Uncheck “Serial Enumerator”.</li></ul></li>
+        <li>K+DCAN cable: switch/jumper to <b>K-Line</b> mode (pins 7+8 bridged on some cables) for MS43/ME7.5.</li>
+        <li>KKL VAG-COM (FT232RL): fine for ME7.5 K-line &amp; boot mode. Ross-Tech HEX cables are <b>not</b> raw serial.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Linux — ftdi_sio latency</h3>
+      <pre class="cmd" id="linuxCmds">ls -l /dev/ttyUSB*                       # find the cable
+sudo usermod -aG dialout $USER            # serial access (re-login)
+cat /sys/bus/usb-serial/devices/ttyUSB0/latency_timer   # default 16
+echo 1 | sudo tee /sys/bus/usb-serial/devices/ttyUSB0/latency_timer
+
+# persistent: /etc/udev/rules.d/99-ftdi-latency.rules
+ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}="1"</pre>
+      <button class="btn ghost copy" data-copy="#linuxCmds">Copy</button>
+      <p class="muted">Clones (CH340, PL2303) have no latency timer and often fail ME7 boot-mode timing.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ME7.5 ================= -->
+<section id="me7" class="tab">
+  <div class="grid2">
+    <div class="card">
+      <h2>ME7Sum — checksum verify / fix</h2>
+      <p class="muted">Uses <code id="me7sumPath">?</code>. Fixed images are written as new files into <code>ME7.5/backups/</code>; the source is never modified.</p>
+      <div class="row">
+        <input type="file" id="me7Upload" accept=".bin,.ori">
+        <button class="btn ghost" id="me7UploadBtn">Upload to backups</button>
+      </div>
+      <div class="row">
+        <select id="me7File" class="grow"></select>
+        <button class="btn ghost" id="me7Refresh">↻</button>
+      </div>
+      <div class="row">
+        <button class="btn" id="me7Verify">Verify checksums</button>
+        <button class="btn warn" id="me7Fix">Fix → new file in backups/</button>
+      </div>
+      <pre class="out" id="me7Out">—</pre>
+    </div>
+
+    <div class="card">
+      <h2>EEPROM (95040) &amp; boot-mode commands</h2>
+      <div class="row">
+        <label>Port <input id="cPort" value="COM3" size="7"></label>
+        <label>Baud <input id="cBaud" value="57600" size="7"></label>
+        <label class="grow">File <input id="cFile" value="ME7.5\backups\eeprom_95040.bin" class="grow"></label>
+      </div>
+      <p class="muted">The <code>me7_95040</code> flag syntax differs between builds — run it with no arguments to see its usage, then edit the templates (saved in this browser). Placeholders: <code>{port} {baud} {file}</code>.</p>
+      <div id="cmdList"></div>
+      <button class="btn ghost" id="cmdReset">Reset templates</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row between"><h2 id="me7PinTitle">ME7.5 pinout</h2><input id="me7PinSearch" placeholder="search pin / signal…"></div>
+    <p class="muted" id="me7PinNote"></p>
+    <div class="grid2">
+      <div><table class="tbl pins" id="me7Pins"></table></div>
+      <div>
+        <svg viewBox="0 0 440 260" class="diagram" id="me7Diagram" role="img" aria-label="ME7.5 bench wiring diagram"></svg>
+      </div>
+    </div>
+    <h3>Boot mode — 29F800BB pin 24 procedure</h3>
+    <ol id="me7Boot"></ol>
+  </div>
+</section>
+
+<!-- ================= MS43 ================= -->
+<section id="ms43" class="tab">
+  <div class="grid2">
+    <div class="card">
+      <div class="row between"><h2>MS430069 flash workflow</h2><button class="btn ghost" id="ms43Reset">Reset</button></div>
+      <div id="ms43Steps" class="steps"></div>
+      <div class="progress"><div id="ms43Prog"></div></div>
+    </div>
+    <div class="card">
+      <h2>Launch / open</h2>
+      <div class="row wrap">
+        <button class="btn" data-launch="tunerpro">TunerPro RT</button>
+        <button class="btn" data-launch="ms4x_flasher">MS4X Flasher</button>
+        <button class="btn ghost" data-open="MS43/xdf-bins/ms43/definitions">XDF folder</button>
+        <button class="btn ghost" data-open="MS43/xdf-bins/ms43/firmware">MS430069 bins</button>
+        <button class="btn ghost" data-open="MS43/flasher/MS43X-Custom-Firmware">MS43X firmware</button>
+        <button class="btn ghost" data-open="MS43/backups">Backups</button>
+      </div>
+      <pre class="out" id="launchOut">—</pre>
+      <h3>Base binaries found</h3>
+      <table class="tbl" id="ms43Bins"><tbody></tbody></table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row between"><h2 id="ms43PinTitle">MS43 pinout</h2>
+      <div class="row"><input id="ms43PinSearch" placeholder="search…"><button class="btn" id="ms43PinSave">Save edits</button></div></div>
+    <p class="muted warnbox" id="ms43PinNote"></p>
+    <table class="tbl pins" id="ms43Pins"></table>
+  </div>
+</section>
+
+<!-- ================= CALC ================= -->
+<section id="calc" class="tab">
+  <div class="grid2">
+    <div class="card">
+      <h2>Engine &amp; injector</h2>
+      <div class="form">
+        <label>Preset <select id="kPreset">
+          <option value="1796,4">M42B18 — 1796 cc, 4 cyl</option>
+          <option value="1781,4">VAG 1.8T — 1781 cc, 4 cyl</option>
+          <option value="2979,6">M54B30 — 2979 cc, 6 cyl</option>
+          <option value="custom">custom</option></select></label>
+        <label>Displacement (cc) <input type="number" id="kDisp" value="1796"></label>
+        <label>Cylinders <input type="number" id="kCyl" value="4"></label>
+        <label>Injector flow (cc/min) <input type="number" id="kFlow" value="440"></label>
+        <label>…rated at (bar) <input type="number" step="0.1" id="kRated" value="3.0"></label>
+        <label>Fuel pressure <span class="seg" id="kPressSeg"><button data-p="3.0" class="on">3.0 bar</button><button data-p="4.0">4.0 bar</button></span> <input type="number" step="0.1" id="kPress" value="3.0"></label>
+        <label>Fuel density (g/cc) <input type="number" step="0.001" id="kRho" value="0.745"></label>
+        <label>Stoich AFR <input type="number" step="0.1" id="kAfr" value="14.7"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Results</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="k">KRKTE (ME7)</div><div class="v" id="rKrkte">—</div><div class="u">ms / %rl</div></div>
+        <div class="kpi"><div class="k">ReqFuel (base)</div><div class="v" id="rReq">—</div><div class="u">ms</div></div>
+        <div class="kpi"><div class="k">Effective flow</div><div class="v" id="rFlow">—</div><div class="u">cc/min</div></div>
+        <div class="kpi"><div class="k">Injector</div><div class="v" id="rLbhr">—</div><div class="u">lb/hr @ op. pressure</div></div>
+      </div>
+      <pre class="out" id="rWork"></pre>
+      <p class="muted">KRKTE: ms of injection per 1 % relative load; 100 % rl = cylinder volume of air at 0 °C / 1013 hPa (1.293 mg/cc), per Bosch ME7 FR. ReqFuel: one full-cylinder fuel charge at 101.3 kPa / 21 °C (1.200 mg/cc), the Megasquirt/TunerStudio basis; TunerStudio divides it again for squirts per cycle and alternating mode. Flow is scaled by √(P<sub>op</sub>/P<sub>rated</sub>), for a manifold-referenced regulator.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>M42 ↔ 1.8T trigger &amp; cam compatibility checklist</h2>
+    <div id="trigList" class="steps"></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

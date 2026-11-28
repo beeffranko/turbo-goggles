@@ -1,0 +1,37 @@
+{
+  "me75": {
+    "title": "Bosch ME7.5 (VAG 1.8T, 121-pin T121) — bench connections",
+    "note": "Roles derived from HaniCore docs/PINOUT.md (Porsche ME7.1.1, VERIFIED rows) + HaniCore README's VAG 1.8T ME7.5 harness mapping (KL15 3→21, relay feed 121→3, main-relay drive 21→23 when moving from VAG to Porsche). Confirm against the wiring diagram for YOUR part number before powering.",
+    "rows": [
+      {"pin": "1",   "signal": "GND (KL31)",  "bench": "Bench PSU −",                 "desc": "Electronics ground",                                            "evidence": "VERIFIED", "source": "HaniCore PINOUT.md (cavity 1, EL_MA)"},
+      {"pin": "2",   "signal": "GND (KL31)",  "bench": "Bench PSU −",                 "desc": "Electronics ground",                                            "evidence": "VERIFIED", "source": "HaniCore PINOUT.md (cavity 2, EL_MA)"},
+      {"pin": "62",  "signal": "KL30",        "bench": "+12 V permanent",             "desc": "Terminal 30, permanent B+",                                     "evidence": "VERIFIED", "source": "HaniCore PINOUT.md (cavity 62, U_U_UBD) — same cavity on VAG"},
+      {"pin": "3",   "signal": "KL15",        "bench": "+12 V via ignition switch",   "desc": "Ignition (VAG ME7.5 position; Porsche moves it to 21)",         "evidence": "DERIVED",  "source": "HaniCore README 'KL15 3 → 21'"},
+      {"pin": "121", "signal": "KL87",        "bench": "+12 V (bridge to KL15 on bench)", "desc": "Main-relay-switched DME supply (VAG position)",            "evidence": "DERIVED",  "source": "HaniCore README 'relay-switched feed 121 → 3'"},
+      {"pin": "21",  "signal": "Main relay drive", "bench": "Leave open, or to relay coil 85", "desc": "Low-side drive for main relay J271 (VAG position)",   "evidence": "DERIVED",  "source": "HaniCore README 'main-relay drive 21 → 23'"},
+      {"pin": "43",  "signal": "K-Line",      "bench": "KKL/FTDI cable K (OBD pin 7)", "desc": "Diagnostic K-line TXD/RXD",                                   "evidence": "VERIFIED", "source": "HaniCore PINOUT.md (cavity 43, DIAK_S)"},
+      {"pin": "OBD 16 / 4+5", "signal": "Cable power", "bench": "+12 V / GND to cable", "desc": "KKL cable needs 12 V on its OBD pin 16 and ground on 4/5 to drive the K-line", "evidence": "STANDARD", "source": "SAE J1962"}
+    ],
+    "boot": [
+      "Boot mode is only needed for a first flash, a bricked ECU, or a locked/unknown flash; otherwise read/write over K-line (pin 43) with NefMoto.",
+      "Open the ECU case. Locate the AM29F800BB (TSOP48) flash chip.",
+      "Prepare a 1 kΩ resistor lead from flash pin 24 to ground (ECU case / pin 1).",
+      "Hold the resistor on pin 24 → apply KL30 + KL15 (power up) → keep it there ~1–2 s → remove it. The C167 is now in bootstrap-loader mode.",
+      "Run the boot-mode read immediately (ME7BootTool / HaniCore me7boot, 57600 baud default). Always read and save a full 1 MiB backup first.",
+      "Community procedure (NefMoto ME7 boot-mode guides). Confirm the pin on your board revision with a continuity check before shorting anything."
+    ]
+  },
+  "ms43": {
+    "title": "Siemens MS43 (BMW M54) — X60001 / X60004 bench connections",
+    "note": "NOT VERIFIED IN THIS BUILD: ms4x.net could not be reached when this was generated, and the cloned repos have no pinout. Cells marked 'verify' are blank on purpose — fill them from the ms4x.net wiki (MS43 Pinout / Bench Flashing) or BMW ETM, then click Save. Your edits persist in workbench-ui/static/data/pinouts.local.json.",
+    "rows": [
+      {"pin": "verify", "conn": "X60001", "signal": "KL30",        "bench": "+12 V permanent",           "desc": "Battery B+",                        "evidence": "UNVERIFIED", "source": ""},
+      {"pin": "verify", "conn": "X60001", "signal": "KL87",        "bench": "+12 V (bridge to KL15)",    "desc": "Main-relay output / DME supply",    "evidence": "UNVERIFIED", "source": ""},
+      {"pin": "verify", "conn": "X60001", "signal": "GND (KL31)",  "bench": "Bench PSU −",               "desc": "Ground (all GND pins)",             "evidence": "UNVERIFIED", "source": ""},
+      {"pin": "verify", "conn": "X60004", "signal": "KL15",        "bench": "+12 V via switch",          "desc": "Ignition",                          "evidence": "UNVERIFIED", "source": ""},
+      {"pin": "verify", "conn": "X60004", "signal": "Main relay control", "bench": "to relay 85 or open", "desc": "Main relay low-side drive",       "evidence": "UNVERIFIED", "source": ""},
+      {"pin": "verify", "conn": "X60004", "signal": "K-Line (TxD)", "bench": "K+DCAN OBD pin 7",         "desc": "Diagnosis",                         "evidence": "UNVERIFIED", "source": ""},
+      {"pin": "OBD 16 / 4+5", "conn": "cable", "signal": "Cable power", "bench": "+12 V / GND to cable", "desc": "K+DCAN needs 12 V + GND on its OBD side", "evidence": "STANDARD", "source": "SAE J1962"}
+    ]
+  }
+}
