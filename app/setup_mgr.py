@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -23,9 +25,9 @@ TASKS = [
     {"id": "nag52_fw", "kind": "git", "name": "Ultimate-NAG52 firmware",
      "url": "https://github.com/rnd-ash/ultimate-nag52-fw.git",
      "dest": ("nag52", "ultimate-nag52-fw")},
-    {"id": "nag52_pcb", "kind": "git", "name": "Ultimate-NAG52 PCB",
-     "url": "https://github.com/rnd-ash/ultimate-nag52-pcb.git",
-     "dest": ("nag52", "ultimate-nag52-pcb")},
+    {"id": "nag52_pcb", "kind": "git", "name": "Ultimate-NAG52 hardware (PCB, schematics)",
+     "url": "https://github.com/rnd-ash/ultimate_nag52.git",
+     "dest": ("nag52", "ultimate_nag52")},
     {"id": "opendbc", "kind": "opendbc", "name": "commaai/opendbc (BMW + GM DBCs)",
      "url": "https://github.com/commaai/opendbc.git",
      "dest": ("zf", "opendbc")},
@@ -228,10 +230,41 @@ def fetch_latest_release(repo: str) -> dict:
         return json.load(r)
 
 
+_ASSET = r'href="(/{repo}/releases/download/[^"]+)"'
+
+
+def fetch_latest_release_html(repo: str) -> dict:
+    """Fallback when api.github.com refuses (unauthenticated rate limit = 60/h):
+    resolve /releases/latest via redirect, then scrape the expanded_assets fragment."""
+    with urllib.request.urlopen(urllib.request.Request(f"https://github.com/{repo}/releases/latest",
+                                                       headers={"User-Agent": UA}), timeout=30) as r:
+        tag = r.geturl().rstrip("/").rsplit("/tag/", 1)[-1]
+    if "/releases" in tag:
+        raise RuntimeError(f"{repo} has no published releases")
+    with urllib.request.urlopen(urllib.request.Request(f"https://github.com/{repo}/releases/expanded_assets/{tag}",
+                                                       headers={"User-Agent": UA}), timeout=30) as r:
+        html = r.read().decode("utf-8", "replace")
+    return parse_assets_html(repo, tag, html)
+
+
+def parse_assets_html(repo: str, tag: str, html: str) -> dict:
+    links = sorted(set(re.findall(_ASSET.format(repo=re.escape(repo)), html)))
+    return {"tag_name": tag, "name": tag, "html_url": f"https://github.com/{repo}/releases/tag/{tag}",
+            "zipball_url": f"https://github.com/{repo}/archive/refs/tags/{tag}.zip",
+            "assets": [{"name": urllib.parse.unquote(l.rsplit("/", 1)[-1]), "size": None,
+                        "browser_download_url": "https://github.com" + l} for l in links]}
+
+
 def _release(t) -> None:
     dest = _dest(t)
     dest.mkdir(parents=True, exist_ok=True)
-    rel = fetch_latest_release(t["repo"])
+    try:
+        rel = fetch_latest_release(t["repo"])
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429):
+            raise
+        _set(t["id"], message="GitHub API refused (rate limit?) - falling back to release page")
+        rel = fetch_latest_release_html(t["repo"])
     tag = rel.get("tag_name") or "latest"
     assets = rel.get("assets") or []
     (dest / "release.json").write_text(json.dumps(

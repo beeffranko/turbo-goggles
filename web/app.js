@@ -169,10 +169,10 @@ function connectorCard(cid) {
   const draw = () => {
     const cc = S.pinouts[cid];
     wrap.innerHTML = `<div class="row"><h2 style="margin:0">${h(cc.title)}</h2><span class="spacer"></span>
-      ${cc.verified ? `<span class="badge ok">bench wiring</span>` : `<span class="badge warn">unverified</span>`}
+      ${cc.verified ? `<span class="badge ok">${h(cc.badge || "bench wiring")}</span>` : `<span class="badge warn">unverified</span>`}
       ${cc.user_edited ? `<span class="badge info">edited</span>` : ""}</div>
       <p class="small muted">${h(cc.source)}</p>
-      <div class="grid2"><div class="diagram">${Diagrams.render(cc, L)}</div><div>${Diagrams.pinTable(cc, L)}
+      <div class="${cc.count > 20 && cc.layout !== "round" ? "" : "grid2"}"><div class="diagram">${Diagrams.render(cc, L)}</div><div>${Diagrams.pinTable(cc, L)}
       <div class="pin-edit" style="margin-top:10px"></div></div></div>${Diagrams.legendHtml(L)}
       ${cc.signals ? `<h3>Signals to assign</h3><div class="small">${cc.signals.map((s) => {
         const at = Object.entries(cc.pins).find(([, p]) => p.signal === s.signal);
@@ -312,7 +312,7 @@ PAGES["wiz-nag"] = async (m) => {
   const gpio = await api.get("/api/nag52/gpio");
   wizard(m, "wiz-nag", "Wizard C · Mercedes 722.6 with Ultimate-NAG52", "Open-source EGS52/53 replacement by rnd-ash. Firmware targets the classic ESP32 (esp-wrover-kit), not the ESP32-S3.", [
     { title: "Conductor plate & GPIO", render: (b) => {
-      b.append(connectorCard("nag52_13"));
+      b.append(connectorCard("nag52_board_v13b"), document.createElement("br"), connectorCard("nag52_13"));
       const c = document.createElement("div"); c.className = "card"; c.style.marginTop = "14px";
       if (!gpio.present) c.innerHTML = `<h2>ESP32 GPIO map</h2><p class="muted">Clone ultimate-nag52-fw (Repositories) to load the per-board-revision GPIO map from <span class="mono">src/board_config.cpp</span>.</p>`;
       else {

@@ -1,96 +1,368 @@
 {
   "_legend": {
-    "power": "#ef4444", "ign": "#f59e0b", "gnd": "#64748b", "canh": "#eab308",
-    "canl": "#22c55e", "signal": "#38bdf8", "solenoid": "#a78bfa", "sensor": "#14b8a6", "unused": "#1f2937"
+    "power": "#ef4444",
+    "ign": "#f59e0b",
+    "gnd": "#64748b",
+    "canh": "#eab308",
+    "canl": "#22c55e",
+    "signal": "#38bdf8",
+    "solenoid": "#a78bfa",
+    "sensor": "#14b8a6",
+    "unused": "#1f2937"
   },
   "zf8hp_16": {
     "title": "ZF 8HP45/8HP70 Gen 1 — 16-pin round mechatronic plug",
-    "layout": "round", "count": 16,
+    "layout": "round",
+    "count": 16,
     "verified": false,
     "source": "User-supplied pin assignment. Not checked against BMW ETM/ISTA wiring diagrams.",
     "pins": {
-      "1":  {"signal": "KL15 switched +12V", "group": "ign"},
-      "9":  {"signal": "PT-CAN High (500 kbps)", "group": "canh"},
-      "10": {"signal": "PT-CAN Low (500 kbps)", "group": "canl"},
-      "13": {"signal": "GND", "group": "gnd"},
-      "14": {"signal": "KL30 +12V (30 A fuse)", "group": "power"},
-      "15": {"signal": "KL30 +12V (30 A fuse)", "group": "power"},
-      "16": {"signal": "GND", "group": "gnd"}
+      "1": {
+        "signal": "KL15 switched +12V",
+        "group": "ign"
+      },
+      "9": {
+        "signal": "PT-CAN High (500 kbps)",
+        "group": "canh"
+      },
+      "10": {
+        "signal": "PT-CAN Low (500 kbps)",
+        "group": "canl"
+      },
+      "13": {
+        "signal": "GND",
+        "group": "gnd"
+      },
+      "14": {
+        "signal": "KL30 +12V (30 A fuse)",
+        "group": "power"
+      },
+      "15": {
+        "signal": "KL30 +12V (30 A fuse)",
+        "group": "power"
+      },
+      "16": {
+        "signal": "GND",
+        "group": "gnd"
+      }
     },
-    "notes": ["Terminate the bench PT-CAN with 120 Ω at each end (two resistors ≈ 60 Ω measured H-L with power off).",
-              "Fuse KL30 at 30 A as close to the battery as practical."]
+    "notes": [
+      "Terminate the bench PT-CAN with 120 Ω at each end (two resistors ≈ 60 Ω measured H-L with power off).",
+      "Fuse KL30 at 30 A as close to the battery as practical."
+    ]
   },
   "gws_10": {
     "title": "BMW GWS electronic shifter — 10-pin",
-    "layout": "rect", "count": 10, "cols": 5,
+    "layout": "rect",
+    "count": 10,
+    "cols": 5,
     "verified": false,
     "source": "User-supplied pin assignment. Not checked against BMW ETM/ISTA wiring diagrams.",
     "pins": {
-      "1": {"signal": "KL30 +12V", "group": "power"},
-      "2": {"signal": "GND", "group": "gnd"},
-      "3": {"signal": "KL15 wake-up +12V", "group": "ign"},
-      "5": {"signal": "PT-CAN High", "group": "canh"},
-      "6": {"signal": "PT-CAN Low", "group": "canl"}
+      "1": {
+        "signal": "KL30 +12V",
+        "group": "power"
+      },
+      "2": {
+        "signal": "GND",
+        "group": "gnd"
+      },
+      "3": {
+        "signal": "KL15 wake-up +12V",
+        "group": "ign"
+      },
+      "5": {
+        "signal": "PT-CAN High",
+        "group": "canh"
+      },
+      "6": {
+        "signal": "PT-CAN Low",
+        "group": "canl"
+      }
     },
-    "notes": ["Most F-series GWS units need periodic PT-CAN frames from the EGS/ZGW before the lever LEDs and P button respond."]
+    "notes": [
+      "Most F-series GWS units need periodic PT-CAN frames from the EGS/ZGW before the lever LEDs and P button respond."
+    ]
   },
   "esp32_gateway_inputs": {
     "title": "ESP32-S3 gateway — driver inputs",
-    "layout": "rect", "count": 8, "cols": 4,
+    "layout": "rect",
+    "count": 8,
+    "cols": 4,
     "verified": true,
     "source": "Bench wiring for the generated bridge firmware; GPIO numbers come from your generator settings.",
     "pins": {
-      "1": {"signal": "Brake switch (to GND = pressed, 3.3 V pull-up)", "group": "signal"},
-      "2": {"signal": "Paddle + (to GND)", "group": "signal"},
-      "3": {"signal": "Paddle − (to GND)", "group": "signal"},
-      "4": {"signal": "Pedal / TPS 0.5–4.5 V via divider", "group": "sensor"},
-      "5": {"signal": "MAP 0.5–4.5 V via divider", "group": "sensor"},
-      "6": {"signal": "Coolant NTC / 0–5 V via divider", "group": "sensor"},
-      "7": {"signal": "Tach / crank pulse via opto or comparator", "group": "sensor"},
-      "8": {"signal": "GND", "group": "gnd"}
+      "1": {
+        "signal": "Brake switch (to GND = pressed, 3.3 V pull-up)",
+        "group": "signal"
+      },
+      "2": {
+        "signal": "Paddle + (to GND)",
+        "group": "signal"
+      },
+      "3": {
+        "signal": "Paddle − (to GND)",
+        "group": "signal"
+      },
+      "4": {
+        "signal": "Pedal / TPS 0.5–4.5 V via divider",
+        "group": "sensor"
+      },
+      "5": {
+        "signal": "MAP 0.5–4.5 V via divider",
+        "group": "sensor"
+      },
+      "6": {
+        "signal": "Coolant NTC / 0–5 V via divider",
+        "group": "sensor"
+      },
+      "7": {
+        "signal": "Tach / crank pulse via opto or comparator",
+        "group": "sensor"
+      },
+      "8": {
+        "signal": "GND",
+        "group": "gnd"
+      }
     },
-    "notes": ["ESP32-S3 GPIOs are 3.3 V only. Every 5 V or 12 V signal needs a divider or opto-isolator (e.g. 10k/18k divider for 0–5 V → 0–3.2 V).",
-              "Paddles and brake switch are 12 V in most cars: use an opto (PC817) or a divider + clamp diode."]
+    "notes": [
+      "ESP32-S3 GPIOs are 3.3 V only. Every 5 V or 12 V signal needs a divider or opto-isolator (e.g. 10k/18k divider for 0–5 V → 0–3.2 V).",
+      "Paddles and brake switch are 12 V in most cars: use an opto (PC817) or a divider + clamp diode."
+    ]
   },
   "t43_16": {
     "title": "GM 6L80/6L90 (T43) — 16-pin round case connector",
-    "layout": "round", "count": 16,
+    "layout": "round",
+    "count": 16,
     "verified": false,
     "source": "User-supplied pin assignment. Not checked against GM service information.",
     "pins": {
-      "1":  {"signal": "HS-GMLAN CAN High (500 kbps)", "group": "canh"},
-      "2":  {"signal": "HS-GMLAN CAN Low (500 kbps)", "group": "canl"},
-      "6":  {"signal": "Ignition switched +12V", "group": "ign"},
-      "7":  {"signal": "Battery +12V (15 A fuse)", "group": "power"},
-      "11": {"signal": "Chassis ground", "group": "gnd"}
+      "1": {
+        "signal": "HS-GMLAN CAN High (500 kbps)",
+        "group": "canh"
+      },
+      "2": {
+        "signal": "HS-GMLAN CAN Low (500 kbps)",
+        "group": "canl"
+      },
+      "6": {
+        "signal": "Ignition switched +12V",
+        "group": "ign"
+      },
+      "7": {
+        "signal": "Battery +12V (15 A fuse)",
+        "group": "power"
+      },
+      "11": {
+        "signal": "Chassis ground",
+        "group": "gnd"
+      }
     },
     "extra": {
       "title": "TAP +/− (tap-up/tap-down) resistor-ladder input",
       "text": "GM tap-shift switches are typically a resistor ladder read by the ECM/BCM and sent to the TCM over GMLAN on most 6L80 cars, not wired to the T43 directly. Measure your donor switch (rest / up / down resistances) and feed it to an ESP32 ADC, then broadcast the request on CAN from the bridge. Confirm which module reads the switch on your donor platform before wiring."
     },
-    "notes": ["Terminate HS-GMLAN with 120 Ω at each end on the bench."]
+    "notes": [
+      "Terminate HS-GMLAN with 120 Ω at each end on the bench."
+    ]
   },
   "nag52_13": {
     "title": "Mercedes 722.6 — 13-pin conductor plate connector",
-    "layout": "round", "count": 13,
+    "layout": "round",
+    "count": 13,
     "verified": false,
     "source": "Pin numbers are intentionally unassigned: assign them from the EGS52/53 wiring diagram (WIS) for your gearbox. Signal list and ESP32 GPIOs come from ultimate-nag52-fw board_config.cpp.",
     "pins": {},
     "signals": [
-      {"signal": "Y3/6y1 Modulating pressure solenoid (MPC)", "group": "solenoid", "fw": "mpc"},
-      {"signal": "Y3/6y2 Shift pressure solenoid (SPC)", "group": "solenoid", "fw": "spc"},
-      {"signal": "Y3/6y3 1-2 / 4-5 shift solenoid", "group": "solenoid", "fw": "y3"},
-      {"signal": "Y3/6y4 3-4 shift solenoid", "group": "solenoid", "fw": "y4"},
-      {"signal": "Y3/6y5 2-3 shift solenoid", "group": "solenoid", "fw": "y5"},
-      {"signal": "Y3/6y6 Torque converter lockup (TCC)", "group": "solenoid", "fw": "tcc"},
-      {"signal": "Solenoid common +12V", "group": "power"},
-      {"signal": "Y3/6n2 N2 turbine speed sensor", "group": "sensor", "fw": "n2"},
-      {"signal": "Y3/6n3 N3 turbine speed sensor", "group": "sensor", "fw": "n3"},
-      {"signal": "Speed sensor supply", "group": "power"},
-      {"signal": "Speed sensor ground", "group": "gnd"},
-      {"signal": "Y3/6b1 ATF temp + Y3/6s1 starter lockout", "group": "sensor", "fw": "atf"},
-      {"signal": "ATF temp / lockout return", "group": "gnd"}
+      {
+        "signal": "Y3/6y1 Modulating pressure solenoid (MPC)",
+        "group": "solenoid",
+        "fw": "mpc"
+      },
+      {
+        "signal": "Y3/6y2 Shift pressure solenoid (SPC)",
+        "group": "solenoid",
+        "fw": "spc"
+      },
+      {
+        "signal": "Y3/6y3 1-2 / 4-5 shift solenoid",
+        "group": "solenoid",
+        "fw": "y3"
+      },
+      {
+        "signal": "Y3/6y4 3-4 shift solenoid",
+        "group": "solenoid",
+        "fw": "y4"
+      },
+      {
+        "signal": "Y3/6y5 2-3 shift solenoid",
+        "group": "solenoid",
+        "fw": "y5"
+      },
+      {
+        "signal": "Y3/6y6 Torque converter lockup (TCC)",
+        "group": "solenoid",
+        "fw": "tcc"
+      },
+      {
+        "signal": "Solenoid common +12V",
+        "group": "power"
+      },
+      {
+        "signal": "Y3/6n2 N2 turbine speed sensor",
+        "group": "sensor",
+        "fw": "n2"
+      },
+      {
+        "signal": "Y3/6n3 N3 turbine speed sensor",
+        "group": "sensor",
+        "fw": "n3"
+      },
+      {
+        "signal": "Speed sensor supply",
+        "group": "power"
+      },
+      {
+        "signal": "Speed sensor ground",
+        "group": "gnd"
+      },
+      {
+        "signal": "Y3/6b1 ATF temp + Y3/6s1 starter lockout",
+        "group": "sensor",
+        "fw": "atf"
+      },
+      {
+        "signal": "ATF temp / lockout return",
+        "group": "gnd"
+      }
     ],
-    "notes": ["Ultimate-NAG52 replaces the EGS52 and plugs into the car's EGS harness; the harness carries these 13 signals to the gearbox plug."]
+    "notes": [
+      "Ultimate-NAG52 replaces the EGS52 and plugs into the car's EGS harness; the harness carries these 13 signals to the gearbox plug."
+    ]
+  },
+  "nag52_board_v13b": {
+    "title": "Ultimate-NAG52 v1.3 Rev B — board connector (body + gearbox harness)",
+    "layout": "rect",
+    "count": 38,
+    "cols": 19,
+    "verified": true,
+    "source": "Pin numbers and nets from rnd-ash/ultimate_nag52 PCB/v1.3 Rev B/schematics_v13b.pdf, sheet 'TCU Connector' (connector.kicad_sch, U8). Other board revisions may differ: check the schematic for yours.",
+    "pins": {
+      "2": {
+        "signal": "KD — kick-down switch (body)",
+        "group": "signal"
+      },
+      "3": {
+        "signal": "PRG — program switch (body)",
+        "group": "signal"
+      },
+      "4": {
+        "signal": "RP_SOL — shift-lock solenoid out",
+        "group": "solenoid"
+      },
+      "7": {
+        "signal": "START — starter enable out",
+        "group": "signal"
+      },
+      "8": {
+        "signal": "+5 V sensor supply out",
+        "group": "power"
+      },
+      "9": {
+        "signal": "BRAKE — brake switch",
+        "group": "signal"
+      },
+      "10": {
+        "signal": "GND",
+        "group": "gnd"
+      },
+      "23": {
+        "signal": "GPIO23 (spare)",
+        "group": "signal"
+      },
+      "24": {
+        "signal": "GPIO_MOS (spare MOSFET out)",
+        "group": "signal"
+      },
+      "25": {
+        "signal": "TRRSA — legacy W210-style shifter",
+        "group": "signal"
+      },
+      "26": {
+        "signal": "TRRSB — legacy W210-style shifter",
+        "group": "signal"
+      },
+      "27": {
+        "signal": "TRRSC — legacy W210-style shifter",
+        "group": "signal"
+      },
+      "28": {
+        "signal": "TRRSD — legacy W210-style shifter",
+        "group": "signal"
+      },
+      "29": {
+        "signal": "BATT — KL15",
+        "group": "ign"
+      },
+      "30": {
+        "signal": "GND",
+        "group": "gnd"
+      },
+      "12": {
+        "signal": "N2 turbine speed sensor",
+        "group": "sensor"
+      },
+      "13": {
+        "signal": "SPOWER — +5 V speed-sensor supply",
+        "group": "power"
+      },
+      "14": {
+        "signal": "Y3 1-2/4-5 shift solenoid",
+        "group": "solenoid"
+      },
+      "15": {
+        "signal": "Y4 3-4 shift solenoid",
+        "group": "solenoid"
+      },
+      "16": {
+        "signal": "Y5 2-3 shift solenoid",
+        "group": "solenoid"
+      },
+      "17": {
+        "signal": "TCC lock-up solenoid",
+        "group": "solenoid"
+      },
+      "33": {
+        "signal": "SGND — sensor ground",
+        "group": "gnd"
+      },
+      "34": {
+        "signal": "TFT — ATF temp / starter lockout",
+        "group": "sensor"
+      },
+      "35": {
+        "signal": "N3 turbine speed sensor",
+        "group": "sensor"
+      },
+      "36": {
+        "signal": "MPC modulating-pressure solenoid",
+        "group": "solenoid"
+      },
+      "37": {
+        "signal": "SPC shift-pressure solenoid",
+        "group": "solenoid"
+      },
+      "38": {
+        "signal": "SOLPOWER — KL87 solenoid supply",
+        "group": "power"
+      }
+    },
+    "notes": [
+      "The grid shows pin numbers in order. It is not the physical cavity layout of the plug.",
+      "CAN H/L are on the same connector symbol but labelled H/L, not numbered, in the schematic. Read their position from the PCB/gerbers before wiring.",
+      "Pins 1 (LIN), 5 and 6 are no-connect on v1.3 Rev B. Pins 11, 18–22, 31 and 32 are not shown on the connector sheet.",
+      "Gearbox-side 13-pin plug numbering still has to come from WIS. This connector is the Ultimate-NAG52 side of the harness."
+    ],
+    "badge": "from schematic"
   }
 }

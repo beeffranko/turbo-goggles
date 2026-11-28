@@ -23,7 +23,7 @@ URL (default `http://localhost:8080`, editable). The two don't share any state.
 
 | Page | Does |
 |---|---|
-| Repositories | Clones `ultimate-nag52-fw` (+ `ultimate-nag52-pcb` if reachable), sparse-clones opendbc and copies `bmw_e9x_e8x.dbc` / `gm_global_a_powertrain*.dbc` into `ZF-8HP/dbc` and `GM-6L80/dbc`, downloads latest PcmHammer + UniversalPatcher release assets into `GM-6L80/tools`. Live progress. |
+| Repositories | Clones `ultimate-nag52-fw` and `ultimate_nag52` (PCB/schematics), sparse-clones opendbc and copies `bmw_e9x_e8x.dbc` / `gm_global_a_powertrain*.dbc` into `ZF-8HP/dbc` and `GM-6L80/dbc`, downloads latest PcmHammer + UniversalPatcher release assets into `GM-6L80/tools` (falls back to the github.com release page if the API rate-limits). Live progress. |
 | Hardware | 3 s rescans: candleLight/gs_usb, SLCAN, PCAN, Kvaser, OBDLink, FTDI K+DCAN, ENET (169.254.x.x link), ESP32 native-USB / CP210x / CH34x boards, SocketCAN. |
 | Wizards A/B/C | SVG connector diagrams (click a pin to edit; edits persist), checklists, flash/calibration guidance, launch into the CAN bench. Wizard C parses the real GPIO map per board revision from `board_config.cpp` and wraps `pio run [-t upload]`. |
 | CAN Bench | python-can (virtual/slcan/gs_usb/socketcan/pcan/kvaser): periodic simulated ECU frames with live sliders; decodes GWS/EGS or GMLAN PRNDL frames. `virtual` + demo TCU works with no hardware. |
@@ -34,7 +34,7 @@ URL (default `http://localhost:8080`, editable). The two don't share any state.
 ## Data honesty, read this first
 
 * **Pinouts for the 8HP 16-pin, GWS 10-pin and T43 16-pin are your supplied assignments**, shown with an
-  *unverified* badge. The 722.6 13-pin pin numbers are left unassigned on purpose; assign them from WIS.
+  *unverified* badge. The 722.6 13-pin pin numbers are left unassigned on purpose; assign them from WIS. The Ultimate-NAG52 v1.3 Rev B board connector *is* sourced (from its schematic).
 * **CAN profiles are copied from opendbc**: the BMW one is the E8x/E9x PT-CAN DBC, not F-series 8HP;
   the GM one is Global-A, not 2007–14 HS-GMLAN. They're starting points. Capture your donor and edit
   `app/data/profiles/*.json`. Checksums default to *none*, because no algorithm is published for these frames.
