@@ -56,7 +56,9 @@ pre{margin:0}.out,.cmd{background:#0a0d12;border:1px solid var(--line);border-ra
 .setupSteps .s{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
 .setupSteps .s .ic{width:16px;text-align:center}
 .s.ok .ic{color:var(--ok)}.s.warn .ic{color:var(--warn)}.s.error .ic{color:var(--bad)}.s.running .ic{color:var(--acc)}
-#runSetup{margin-left:auto}
+#peerTCU{margin-left:auto;text-decoration:none}
+#peerTCU[hidden]+#runSetup,#runSetup{margin-left:auto}
+#peerTCU:not([hidden])+#runSetup{margin-left:0}
 /* ---- wizards ---- */
 .wizHead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .portPick{min-width:160px}

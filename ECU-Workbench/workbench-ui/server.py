@@ -725,6 +725,24 @@ def fetch_reference(slot: str):
     raise HTTPException(404, "no openly licensed match found on Commons — drop your own photo instead")
 
 
+# ----------------------------------------------------------------------------
+# Sibling apps (TCU Workbench on :8081 by default) — shown as a header link when running
+# ----------------------------------------------------------------------------
+@app.get("/api/peers")
+def peers():
+    import urllib.request
+    out = []
+    for name, url in [("TCU Workbench", os.environ.get("TCU_WORKBENCH_URL", "http://localhost:8081"))]:
+        up = False
+        try:
+            with urllib.request.urlopen(url.rstrip("/") + "/api/status", timeout=0.8) as r:
+                up = r.status == 200
+        except Exception:
+            pass
+        out.append({"name": name, "url": url, "up": up})
+    return out
+
+
 # Built-in map editor (TunerPro-style XDF viewer/editor)
 sys.path.insert(0, str(UI_DIR))
 import mapeditor  # noqa: E402

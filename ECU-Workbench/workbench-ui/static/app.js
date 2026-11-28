@@ -523,3 +523,10 @@ drawA1(); drawA2(); wizKrkte(); initEeprom(); wizAFixFiles(); renderWizB(); wizB
 loadPins();  // reassigned version: populates PIN then renders wizard pin tables + drawB1()
 // refresh pickers whenever a wizard tab opens
 $$('#tabs button[data-tab="wizA"],#tabs button[data-tab="wizB"]').forEach(b => b.addEventListener("click", fillPortPickers));
+
+// ---------- sibling apps ----------
+async function checkPeers() {
+  try { const p = (await api("/api/peers")).find(x => x.name === "TCU Workbench"); const a = $("#peerTCU");
+    if (p && a) { a.href = p.url; a.hidden = !p.up; } } catch {}
+}
+checkPeers(); setInterval(checkPeers, 15000);
