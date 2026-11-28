@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GM P59 Workbench</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">GM P59<span>Workbench</span><small>1 MB · J1850 VPW · :8082</small></div>
+  <nav id="nav">
+    <button data-tab="home" class="active">Dashboard</button>
+    <button data-tab="wiring">1 · Wiring</button>
+    <button data-tab="read">2 · Read &amp; Backup</button>
+    <button data-tab="standalone">3 · Standalone</button>
+    <button data-tab="calc">4 · IFR / MAP</button>
+    <button data-tab="pins">Harness Pinout</button>
+    <button data-tab="validate">Bin Validator</button>
+    <button data-tab="tools">Tools &amp; Files</button>
+  </nav>
+  <div class="peers" id="peers"></div>
+</header>
+
+<main>
+<!-- ============================ DASHBOARD ============================ -->
+<section class="tab active" id="tab-home">
+  <div class="grid2">
+    <div class="card">
+      <div class="row between"><h2>Repositories &amp; tools</h2><button class="btn" id="runSetup">Fetch / Update Tools</button></div>
+      <table class="tbl" id="toolTbl"></table>
+      <p class="muted">Downloads PCM Hammer + Universal Patcher (latest GitHub releases) into <code>tools/</code> and clones the community XDF / OS-patch repos into <code>xdf-os-patches/</code>. Missing or private repos are skipped with a warning.</p>
+    </div>
+    <div class="card">
+      <div class="row between"><h2>J1850 VPW interface</h2><span class="muted" id="scanAge">scanning…</span></div>
+      <div id="portBest"></div>
+      <div class="ports" id="ports"></div>
+      <p class="warnbox muted" id="elmWarn"></p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Workflow</h2>
+    <div class="flow">
+      <a data-go="wiring"><b>1</b>Bench wiring, DBW TAC &amp; flex-fuel</a>
+      <a data-go="read"><b>2</b>Full 1 MB read &amp; verified backup</a>
+      <a data-go="standalone"><b>3</b>Standalone conversion (VATS, trans, SD, emissions)</a>
+      <a data-go="calc"><b>4</b>IFR &amp; 2/3-bar MAP values</a>
+      <a data-go="validate"><b>✓</b>Validate before every write</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ STEP 1 WIRING ============================ -->
+<section class="tab" id="tab-wiring">
+  <div class="card">
+    <div class="row between wrap"><h2>Step 1 · Bench flashing harness — Blue C1 → OBD2 (J1962)</h2>
+      <label><input type="checkbox" id="ignToggle" checked> Ignition switch ON</label></div>
+    <div id="svgBench"></div>
+    <p class="muted">Hover a wire or pin to highlight it. Use a 12–14 V supply rated ≥ 5 A (a battery charger alone is too noisy). Keep the supply above 12.5 V for the whole write — a voltage dip mid-write is the #1 cause of bricked PCMs.</p>
+    <table class="tbl" id="benchTbl"></table>
+    <div class="steps" data-steps="wiring"></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>Drive-by-wire TAC module &amp; pedal compatibility</h2>
+      <div id="svgTac"></div>
+      <div class="callout bad"><b>Do not mix generations.</b> A 2003–2005 TAC module needs the matching 2003–2005 pedal and throttle body sub-harness. 2006–2007 pedals and TAC modules use different sensor characteristics/connectors — mixing them sets throttle DTCs and puts the PCM in reduced-power mode. Buy the PCM, TAC module, pedal and harness as a matched set from one donor.</div>
+    </div>
+    <div class="card">
+      <h2>Native flex-fuel sensor (Continental / GM ethanol sensor)</h2>
+      <div id="svgFlex"></div>
+      <table class="tbl" id="flexTbl"></table>
+      <p class="muted">The sensor outputs 50 Hz (E0) to 150 Hz (E100). The OS must have flex-fuel support enabled in the calibration, and the injector size must cover E85 (~30% more fuel).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ STEP 2 READ ============================ -->
+<section class="tab" id="tab-read">
+  <div class="grid2">
+    <div class="card">
+      <h2>Step 2 · Full 1 MB read with PCM Hammer</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Adapter</div><div class="v sm" id="rdAdapter">—</div></div>
+        <div class="kpi"><div class="k">COM port</div><div class="v" id="rdPort">—</div></div>
+        <div class="kpi"><div class="k">Baud (start)</div><div class="v" id="rdBaud">—</div></div>
+      </div>
+      <div class="row wrap"><button class="btn" data-launch="pcmhammer">Launch PCM Hammer</button>
+        <button class="btn ghost" data-folder="backups">Open backups/</button></div>
+      <div class="steps" data-steps="read"></div>
+    </div>
+    <div class="card">
+      <h2>Import &amp; verify the backup</h2>
+      <p class="muted">Drop the file PCM Hammer saved. It is checked (exact 1,048,576 bytes, OS ID, VIN, not padded/blank) and stored as <code>backups/P59_&lt;OS&gt;_&lt;VIN&gt;_&lt;timestamp&gt;.bin</code> with a <code>.sha256</code> sidecar. Files that fail validation are not stored.</p>
+      <div class="drop" id="dropBackup">Drop PCM Hammer read (.bin) here, or click</div>
+      <div id="backupResult"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ STEP 3 STANDALONE ============================ -->
+<section class="tab" id="tab-standalone">
+  <div class="card">
+    <div class="row between wrap"><h2>Step 3 · Standalone conversion in Universal Patcher</h2>
+      <div class="row wrap"><select id="spBin"></select><button class="btn" id="spLaunch">Open in Universal Patcher</button></div></div>
+    <p class="muted">Always work on a <b>copy</b> of your verified backup. Universal Patcher recalculates segment checksums when you save — save, then re-validate the result here before writing.</p>
+    <div class="callout warn">Emissions-equipment deletes are for off-road / competition engines and engine-swap projects where local law permits. Check your jurisdiction before running a delete tune on a road vehicle.</div>
+  </div>
+  <div class="grid2" id="spCards"></div>
+</section>
+
+<!-- ============================ STEP 4 CALC ============================ -->
+<section class="tab" id="tab-calc">
+  <div class="grid2">
+    <div class="card">
+      <h2>Injector flow rate (IFR) table</h2>
+      <div class="form">
+        <label>Injector <select id="injPreset"></select></label>
+        <label>Rated flow (lb/hr) <input id="injFlow" type="number" step="0.1" value="36"></label>
+        <label>Rated at (psi) <input id="injRated" type="number" step="0.1" value="43.5"></label>
+        <label>Fuel system <span class="seg" id="railMode"><button data-v="returnless" class="on">58 psi returnless</button><button data-v="vac">43.5 psi vac-referenced</button></span></label>
+        <label>Rail pressure (psi) <input id="railPsi" type="number" step="0.1" value="58"></label>
+      </div>
+      <table class="tbl mono" id="ifrTbl"></table>
+      <div class="row wrap"><button class="btn ghost" id="copyIfr">Copy g/s column (TunerPro paste)</button><button class="btn ghost" id="csvIfr">Download CSV</button></div>
+      <p class="muted">Flow ∝ √ΔP. Returnless rails are referenced to atmosphere, so ΔP across the injector = rail + manifold vacuum. Vacuum-referenced regulators hold ΔP constant → flat table. 1 lb/hr = 0.12600 g/s.</p>
+    </div>
+    <div class="card">
+      <h2>2-bar / 3-bar MAP scalar &amp; offset</h2>
+      <div class="form">
+        <label>Sensor <select id="mapPreset"></select></label>
+        <label>Point A: volts <input id="mapV1" type="number" step="0.001"></label>
+        <label>Point A: kPa <input id="mapP1" type="number" step="0.1"></label>
+        <label>Point B: volts <input id="mapV2" type="number" step="0.001"></label>
+        <label>Point B: kPa <input id="mapP2" type="number" step="0.1"></label>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="k">MAP linear (scalar)</div><div class="v" id="mapLin">—</div><div class="u">kPa / V</div></div>
+        <div class="kpi"><div class="k">MAP offset</div><div class="v" id="mapOff">—</div><div class="u">kPa</div></div>
+        <div class="kpi"><div class="k">Max readable</div><div class="v" id="mapMax">—</div><div class="u">kPa @ 5.00 V</div></div>
+      </div>
+      <table class="tbl mono" id="mapTbl"></table>
+      <p class="muted">Preset points are typical datasheet values — confirm against your sensor's datasheet (or a known-good tune for that part number) before driving under boost. A 2-/3-bar sensor only works with the speed-density OS patch (Step 3.3).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ PINOUT ============================ -->
+<section class="tab" id="tab-pins">
+  <div class="card">
+    <div class="row between wrap"><h2>P59 standalone swap harness — Blue C1 / Green C2</h2>
+      <div class="row wrap"><input id="pinSearch" placeholder="search pin, function, connector…" size="32">
+        <span class="seg" id="pinFilter"><button data-v="all" class="on">All</button><button data-v="keep">Keep</button><button data-v="optional">Optional</button><button data-v="depin">Depin</button></span></div></div>
+    <p class="muted" id="pinNote"></p>
+    <table class="tbl" id="pinTbl"><thead><tr><th>Group</th><th>Function</th><th>Connector</th><th>Pin</th><th>Standalone</th><th>Notes</th></tr></thead><tbody></tbody></table>
+    <p class="muted">Click a Pin or Notes cell to edit it (saved locally to <code>app/static/data/pinouts.local.json</code>). Rows showing <b>FSM</b> need the pin number from the GM service manual wiring diagram for your exact model year.</p>
+  </div>
+</section>
+
+<!-- ============================ VALIDATOR ============================ -->
+<section class="tab" id="tab-validate">
+  <div class="card">
+    <h2>P59 1 MB file safety validator</h2>
+    <p class="muted">Run every .bin through this before patching or writing. Exactly <b>1,048,576 bytes</b> (0x00000–0xFFFFF) passes; 524,288-byte P01 images are rejected.</p>
+    <div class="drop" id="dropValidate">Drop any .bin here, or click</div>
+    <div class="row wrap"><label><input type="checkbox" id="valSave"> also store valid files in <code>stock-bins/</code></label></div>
+    <div id="valResult"></div>
+  </div>
+</section>
+
+<!-- ============================ TOOLS ============================ -->
+<section class="tab" id="tab-tools">
+  <div class="grid2">
+    <div class="card">
+      <h2>Tool paths</h2>
+      <div class="form wide">
+        <label>TunerPro RT <input id="cfgTunerpro" placeholder="C:\Program Files (x86)\TunerPro RT\TunerPro.exe"></label>
+        <label>TunerPro args <input id="cfgTpArgs"></label>
+        <label>PCM Hammer <input id="cfgPcmhammer" placeholder="auto: tools/PcmHammer"></label>
+        <label>Universal Patcher <input id="cfgUp" placeholder="auto: tools/UniversalPatcher"></label>
+      </div>
+      <div class="row wrap"><button class="btn" id="saveCfg">Link TunerPro / save paths</button>
+        <a class="btn ghost" href="https://www.tunerpro.net/download.htm" target="_blank" rel="noopener">Download TunerPro RT</a></div>
+      <h3>Manual downloads</h3>
+      <ul class="links">
+        <li><a href="https://github.com/LegacyNsfw/PcmHammer/releases" target="_blank" rel="noopener">PCM Hammer releases</a></li>
+        <li><a href="https://github.com/joukoy/UniversalPatcher/releases" target="_blank" rel="noopener">Universal Patcher releases</a></li>
+        <li><a href="https://github.com/BoredTruckOwner/LS_Based_Engine_Repository" target="_blank" rel="noopener">LS-based engine repository</a></li>
+        <li><a href="https://pcmhacking.net/" target="_blank" rel="noopener">pcmhacking.net (P59 XDF / OS-patch threads)</a></li>
+      </ul>
+      <div class="row wrap"><button class="btn ghost" data-folder="tools">tools/</button><button class="btn ghost" data-folder="xdf">xdf-os-patches/</button><button class="btn ghost" data-folder="stock-bins">stock-bins/</button><button class="btn ghost" data-folder="backups">backups/</button></div>
+    </div>
+    <div class="card">
+      <h2>Open in TunerPro</h2>
+      <div class="form wide">
+        <label>.bin <select id="tpBin"></select></label>
+        <label>.xdf <select id="tpXdf"></select></label>
+      </div>
+      <div class="row"><button class="btn" id="tpOpen">Open in TunerPro</button><span class="muted" id="tpHint"></span></div>
+      <h3>Bins on disk</h3>
+      <table class="tbl" id="binTbl"></table>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="setupModal" hidden>
+  <div class="card modalBox">
+    <div class="row between"><h2>Fetching tools &amp; XDF libraries</h2><button class="btn ghost" id="setupClose">Close</button></div>
+    <div class="progress big"><div id="setupBar"></div></div>
+    <div class="muted" id="setupPct">0%</div>
+    <div class="setupSteps" id="setupSteps"></div>
+  </div>
+</div>
+<input type="file" id="filePick" accept=".bin" hidden>
+<div id="toast"></div>
+<script src="/static/diagrams.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
