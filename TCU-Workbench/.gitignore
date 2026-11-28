@@ -9,3 +9,4 @@ backups/
 esp32-can-bridge/*/
 !esp32-can-bridge/README.md
 .pio/
+.pytest_cache/

@@ -6,17 +6,21 @@ ESP32-S3 dual-CAN bridge firmware generator.
 
 ## Install & launch
 
+Lives in `TCU-Workbench/` of the turbo-goggles monorepo, next to `ECU-Workbench/`.
+
 ```
-git clone <this repo> ~/TCU-Workbench        # or C:\TCU-Workbench on Windows
-~/TCU-Workbench/Launch-TCU-Workbench.sh      # Windows: double-click Launch-TCU-Workbench.bat
+git clone <this repo> ~/turbo-goggles
+~/turbo-goggles/TCU-Workbench/Launch-TCU-Workbench.sh   # Windows: double-click TCU-Workbench\Launch-TCU-Workbench.bat
 ```
+
+Or symlink/copy the folder to `~/TCU-Workbench` (`C:\TCU-Workbench`): everything is relative to it.
 
 The launcher creates `.venv`, installs `requirements.txt` (re-installs when it changes), starts
 `http://localhost:8081` (bound to 127.0.0.1 only) and opens the browser. Python 3.9+ required.
 Env vars: `TCU_WORKBENCH_PORT`, `GITHUB_TOKEN` (avoids API rate limits), `ECU_WORKBENCH_URL`,
 `TCU_WORKBENCH_NO_BROWSER=1`.
 
-Runs standalone, or next to `~/ECU-Workbench`: the dashboard detects that folder and links to its
+Runs standalone, or next to ECU-Workbench (port 8080): the dashboard detects `~/ECU-Workbench` or the sibling `../ECU-Workbench` folder and links to its
 URL (default `http://localhost:8080`, editable). The two don't share any state.
 
 ## What's inside

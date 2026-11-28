@@ -36,6 +36,9 @@ def _err(e: Exception, code=400):
 def status():
     s = load_settings()
     ecu = Path(s["ecu_workbench"]["path"]).expanduser()
+    sibling = ROOT.parent / "ECU-Workbench"
+    if not ecu.exists() and sibling.exists():  # monorepo layout
+        ecu = sibling
     return {
         "version": app.version, "python": sys.version.split()[0], "os": platform.platform(),
         "root": str(ROOT), "port": PORT, "dirs": {k: str(v) for k, v in DIRS.items()},
