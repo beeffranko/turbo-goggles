@@ -1,0 +1,40 @@
+{
+  "id": "gm_gmlan",
+  "name": "GM High-Speed GMLAN (6L80/6L90 T43)",
+  "bitrate": 500000,
+  "source": "Signal layouts copied from commaai/opendbc gm_global_a_powertrain.dbc.",
+  "caveats": [
+    "opendbc's GM DBC targets Global-A vehicles (~2016+). 2007-2014 T43 cars use HS-GMLAN with many of the same arbitration IDs (e.g. 0x0C9), but verify each frame against a capture from your donor before relying on it.",
+    "The engine torque frames a T43 expects from the ECM are not in opendbc. Add them as custom TX messages from your own capture; the bridge will not command torque-based line pressure correctly without them.",
+    "GasPedalAndAcc is raw in the DBC; here it is scaled 0-255 = 0-100 % (unverified)."
+  ],
+  "tx": [
+    {"id": 201, "name": "ECMEngineStatus", "dlc": 8, "period_ms": 12,
+     "checksum": {"type": "none", "byte": 7, "add_id": false},
+     "signals": [
+       {"name": "EngineRPM", "start": 15, "length": 16, "intel": false, "factor": 0.25, "offset": 0, "src": "rpm", "unit": "rpm"},
+       {"name": "EngineTPS", "start": 39, "length": 8, "intel": false, "factor": 0.392156863, "offset": 0, "src": "pedal_pct", "unit": "%"},
+       {"name": "BrakePressed", "start": 40, "length": 1, "intel": false, "src": "brake"}
+     ]},
+    {"id": 190, "name": "ECMAcceleratorPos", "dlc": 6, "period_ms": 20,
+     "checksum": {"type": "none", "byte": 5, "add_id": false},
+     "signals": [
+       {"name": "GasPedalAndAcc", "start": 23, "length": 8, "intel": false, "factor": 0.392156863, "offset": 0, "src": "pedal_pct", "unit": "%"}
+     ]},
+    {"id": 1217, "name": "ECMEngineCoolantTemp", "dlc": 8, "period_ms": 100,
+     "checksum": {"type": "none", "byte": 7, "add_id": false},
+     "signals": [
+       {"name": "EngineCoolantTemp", "start": 23, "length": 8, "intel": false, "factor": 1, "offset": -40, "src": "coolant_c", "unit": "C"}
+     ]}
+  ],
+  "rx": [
+    {"id": 501, "name": "ECMPRDNL2 / transmission state", "signals": [
+      {"name": "PRNDL2", "start": 27, "length": 4, "intel": false},
+      {"name": "ManualMode", "start": 41, "length": 1, "intel": false},
+      {"name": "TransmissionState", "start": 48, "length": 4, "intel": true}
+    ]},
+    {"id": 309, "name": "ECMPRDNL", "signals": [
+      {"name": "PRNDL", "start": 2, "length": 3, "intel": false}
+    ]}
+  ]
+}

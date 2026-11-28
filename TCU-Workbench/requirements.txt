@@ -1,0 +1,7 @@
+fastapi>=0.110
+uvicorn>=0.27
+pyserial>=3.5
+python-can>=4.3
+cantools>=39.4
+psutil>=5.9
+pyusb>=1.2

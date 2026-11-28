@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+workbench.json
+ZF-8HP/
+GM-6L80/
+NAG52-722.6/
+backups/
+esp32-can-bridge/*/
+!esp32-can-bridge/README.md
+.pio/
+.pytest_cache/
