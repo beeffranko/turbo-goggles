@@ -1,0 +1,25 @@
+{
+  "schema": "workbench.parts/1",
+  "note": "Every entry names its source. Values read from a base bin are what that firmware ships with. Add your own parts in the Profiles tab; they are saved locally with your profile.",
+  "engines": [
+    {"id": "m54b30", "name": "BMW M54B30", "displacement_cc": 2978.5, "cylinders": 6, "source": "c_eng_disp in MS43X001 E46_M54B30 base bin (2.9785 dm³)"},
+    {"id": "m54b25", "name": "BMW M54B25", "displacement_cc": 2494.1, "cylinders": 6, "source": "c_eng_disp in MS43X001 E46_M54B25 base bin (2.4941 dm³)"},
+    {"id": "m54b22", "name": "BMW M54B22", "displacement_cc": 2170.9, "cylinders": 6, "source": "c_eng_disp in MS43X001 E46_M54B22 base bin (2.1709 dm³)"},
+    {"id": "m42b18", "name": "BMW M42B18", "displacement_cc": 1796, "cylinders": 4, "source": "your project spec (1796 cc, 4 cyl)"},
+    {"id": "vag18t", "name": "VAG 1.8T 20v", "displacement_cc": 1781, "cylinders": 4, "source": "commonly published 1781 cc; confirm for your engine code"}
+  ],
+  "injectors": [
+    {"id": "m54b30_stock", "name": "M54B30 stock (as calibrated)", "flow_cc_min": 272, "rated_bar": 3.5, "source": "c_inj_flow in MS43X001 M54B30 base bins. The rated pressure is assumed to be the M54's 3.5 bar rail; check it"},
+    {"id": "m54b25_stock", "name": "M54B25 stock (as calibrated)", "flow_cc_min": 225, "rated_bar": 3.5, "source": "c_inj_flow in MS43X001 M54B25 base bin; rated pressure assumed 3.5 bar"},
+    {"id": "m54b22_stock", "name": "M54B22 stock (as calibrated)", "flow_cc_min": 210, "rated_bar": 3.5, "source": "c_inj_flow in MS43X001 M54B22 base bin; rated pressure assumed 3.5 bar"},
+    {"id": "custom_317", "name": "317 cc/min @ 3.0 bar", "flow_cc_min": 317, "rated_bar": 3.0, "source": "generic size from your parts list; use your injector's data sheet"},
+    {"id": "custom_386", "name": "386 cc/min @ 3.0 bar", "flow_cc_min": 386, "rated_bar": 3.0, "source": "generic size from your parts list; use your injector's data sheet"},
+    {"id": "custom_440", "name": "440 cc/min @ 3.0 bar", "flow_cc_min": 440, "rated_bar": 3.0, "source": "generic size from your parts list; use your injector's data sheet"}
+  ],
+  "fuels": [
+    {"id": "ron98", "name": "Petrol RON95–98", "stoich_afr": 14.7, "density_kg_dm3": 0.72, "source": "c_af_stoich_ron98 / c_fuel_density_ron98 in the MS43X001 base bin (XDF note: 0.72–0.78)"},
+    {"id": "e85", "name": "E85", "stoich_afr": 9.8, "density_kg_dm3": 0.77, "source": "c_af_stoich_e85 / c_fuel_density_e85 in the MS43X001 base bin"}
+  ],
+  "map_sensors": [],
+  "map_sensor_note": "No MAP sensors are pre-loaded. Enter V/kPa at two points from your sensor's data sheet."
+}

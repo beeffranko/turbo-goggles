@@ -57,6 +57,23 @@ Top-bar **⚙ Run / update setup** streams a live progress bar while it clones/u
 * MS43 pin numbers in Wizard B are the community values you supplied, shown for visual guidance and flagged **UNVERIFIED** — verify against the ms4x.net wiki / BMW ETM.
 
 
+
+## Tune Profiles (parts → calculated map changes)
+
+**Tune Profiles** tab: describe your hardware and the app works out the map changes.
+
+* Engine, injectors (flow at rated pressure), fuel and rail pressure, flex fuel, load sensor (MAF / MAP / Alpha-N), MAP-sensor
+  calibration, boost mode and overboost cut, rev-limiter type, launch control and rpm, gearbox (for the TCU side).
+* **MS43X001** (standalone firmware) recipe sets `c_inj_flow`, `c_eng_disp`, fuel density/stoich, `c_conf_load`,
+  the MAP-sensor table, boost config and overboost threshold, limiter mode, and launch config and rpm.
+  **ME7** recipe calculates `KRKTE` (needs your own ME7 XDF).
+* **Preview** lists every item: current value → new value as stored at the map's resolution, and the formula used.
+  **Map** jumps to the item in the Map Editor. **Apply** writes to a working copy only, and saves a `.profile.json`
+  record next to it.
+* Parts library (`workbench-ui/partslib/parts.json`): every value cites its source (most are read from the MS43X base bins).
+  Profiles save locally (`profiles/`, git-ignored) and export/import as JSON. Imported profiles are tagged with where they came from.
+* Tests: `python workbench-ui/tests/test_profiles.py`. A stock profile makes 0 byte changes on all 5 MS43X001 base bins.
+
 ## Built-in Map Editor (TunerPro replacement)
 
 **Map Editor** tab: open any XDF + bin and browse, search, view and edit every table, constant and flag.

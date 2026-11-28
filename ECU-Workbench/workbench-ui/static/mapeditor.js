@@ -250,6 +250,17 @@
     commit(cells);
   }
 
+
+  // Open a specific item from elsewhere (Profiles tab "Map" buttons)
+  window.meOpen = async (xdf, bin, i) => {
+    $('#tabs button[data-tab="mapedit"]').click();
+    await loadFiles(bin);
+    $("#meXdf").value = xdf; $("#meBin").value = bin;
+    if (S.xdf !== xdf || !S.idx.length) await loadIndex();
+    S.bin = bin; store.set("me.bin", bin); S.undo = [];
+    $("#meSearch").value = ""; S.kind = "all"; renderList();
+    openItem(i);
+  };
   // ---------- boot ----------
   loadFiles().then(loadIndex).catch(e => { $("#meList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; });
   $('#tabs button[data-tab="mapedit"]')?.addEventListener("click", () => { if (!S.idx.length) loadFiles().then(loadIndex); });

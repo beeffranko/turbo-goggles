@@ -1,0 +1,10 @@
+/* ---- tune profiles ---- */
+.pfgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px}
+.pfgrid fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0;min-width:0}
+.pfgrid legend{color:var(--acc);font-size:13px;padding:0 4px}
+label.pf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
+label.pf span{flex:1}
+label.pf input:not([type=checkbox]),label.pf select{width:150px}
+#pfNotes{width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;margin-top:6px}
+tr.chgrow td{background:#d2992214}
+#profiles .tbl td{vertical-align:middle}

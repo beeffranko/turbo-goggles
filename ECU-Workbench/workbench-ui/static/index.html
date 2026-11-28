@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/photos.css">
 <link rel="stylesheet" href="/static/mapeditor.css">
+<link rel="stylesheet" href="/static/profiles.css">
 </head>
 <body>
 <header>
@@ -16,6 +17,7 @@
     <button data-tab="ports">COM / FTDI</button>
     <button data-tab="wizA">Wizard A · ME7.5</button>
     <button data-tab="wizB">Wizard B · MS43</button>
+    <button data-tab="profiles">Tune Profiles</button>
     <button data-tab="mapedit">Map Editor</button>
     <button data-tab="me7">ME7.5 Tools</button>
     <button data-tab="ms43">MS43 Tools</button>
@@ -253,6 +255,36 @@ ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}=
   </div>
 </section>
 
+<!-- ================= TUNE PROFILES ================= -->
+<section id="profiles" class="tab">
+  <div class="me">
+    <div class="side card">
+      <div class="row" style="margin:0"><b class="grow">Profiles</b><button class="btn ghost" id="pfNew">+ New</button></div>
+      <div class="list" id="pfList"></div>
+      <label class="btn ghost">⇪ Import profile…<input type="file" id="pfImport" accept=".json,application/json" hidden></label>
+      <p class="muted">A profile is your hardware. The calculators turn it into map changes, and you preview every number before anything is written.</p>
+    </div>
+    <div>
+      <div class="card">
+        <div class="row wrap"><input id="pfName" placeholder="Profile name (e.g. E46 M54B30 turbo 440cc)" class="grow">
+          <select id="pfEcu"></select><button class="btn" id="pfSave">Save</button><button class="btn ghost" id="pfExport">Export</button></div>
+        <textarea id="pfNotes" rows="2" placeholder="Notes: parts, where values came from…"></textarea>
+        <div id="pfForm" class="pfgrid"></div>
+        <p class="muted" id="pfMapNote" hidden>Take V1/V2 and kPa from your MAP sensor's data sheet (e.g. 0.5 V / 4.5 V). No sensors are pre-loaded.</p>
+        <p class="muted" id="pfSources"></p>
+      </div>
+      <div class="card">
+        <h2>Target &amp; preview</h2>
+        <div class="row wrap"><label class="grow">XDF <select id="pfXdf" class="grow"></select></label><label class="grow">Bin <select id="pfBin" class="grow"></select></label></div>
+        <div class="muted" id="pfTargetNote"></div>
+        <div class="row"><button class="btn" id="pfPreview">Preview changes</button><button class="btn warn" id="pfApply" disabled>Apply to working copy</button></div>
+        <div id="pfPlan"></div>
+        <p class="muted">After applying: fix checksums before flashing. ME7 → ME7Sum button. MS43 checksums are not recalculated by this app yet; see the Map Editor warning.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ================= MAP EDITOR ================= -->
 <section id="mapedit" class="tab">
   <div class="me">
@@ -392,5 +424,6 @@ ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}=
 <script src="/static/app.js"></script>
 <script src="/static/photos.js"></script>
 <script src="/static/mapeditor.js"></script>
+<script src="/static/profiles.js"></script>
 </body>
 </html>

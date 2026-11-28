@@ -12,7 +12,7 @@ TCU Workbench (NAG52 / 8HP / 6L80). Eventually it's one app.
 | Map Editor (TunerPro replacement) | ✅ done, 65k-cell round-trip test | yes |
 | ME7 checksums | ✅ via ME7Sum → 🔜 own Python port | yes (ME7Sum test corpus) |
 | MS43 checksums (cal CRC16 @0x73FE0 + monitor sums) | ❌ algorithm not identified | yes, once known (18 stock bins) |
-| Part profiles → calculators → map changes | 🔜 next | yes |
+| Part profiles → calculators → map changes | ✅ MS43X001 + ME7 KRKTE; next: dead times, MAF scaling, boost tables | yes |
 | Read ECU over cable (ME7 K-line, MS43) | 🔜 read-only first | **no — bench test** |
 | Write/flash ECU, boot-mode EEPROM | later, after reads are proven | **no — bench test** |
 | Live data / logging | later | **no — bench test** |
