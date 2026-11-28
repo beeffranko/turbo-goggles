@@ -23,6 +23,7 @@ clone https://github.com/nyetwurk/ecuxplot.git              ME7.5/tools/ecuxplot
 clone https://github.com/ms4x-net/ms43.git                  MS43/xdf-bins/ms43
 clone https://github.com/ms4x-net/MS43X-Custom-Firmware.git MS43/flasher/MS43X-Custom-Firmware
 clone https://github.com/ms4x-net/ms4x_flasher.git          MS43/flasher/ms4x_flasher
+clone https://github.com/EcuProg7/C167BootTool.git          ME7.5/tools/C167BootTool
 
 # --- ME7Sum: build from source (Linux/macOS; needs gcc, make, libgmp-dev).
 #     Windows: build.cmd (MSVC, bundled MPIR) or the release .exe — see DOWNLOAD_LINKS.md
@@ -63,7 +64,7 @@ fi
 
 echo; echo "Verification:"
 for d in ME7.5/tools/ME7Sum ME7.5/firmware-hanicore/HaniCore ME7.5/tools/ecuxplot \
-         MS43/xdf-bins/ms43 MS43/flasher/MS43X-Custom-Firmware MS43/flasher/ms4x_flasher; do
+         MS43/xdf-bins/ms43 MS43/flasher/MS43X-Custom-Firmware MS43/flasher/ms4x_flasher ME7.5/tools/C167BootTool; do
   if git -C "$d" rev-parse --short HEAD >/dev/null 2>&1; then
     printf "  OK   %-40s %s  (%s files)\n" "$d" "$(git -C "$d" rev-parse --short HEAD)" "$(git -C "$d" ls-files | wc -l)"
   else printf "  MISS %s\n" "$d"; FAIL=1; fi

@@ -4,7 +4,7 @@ body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,-app
 header{display:flex;align-items:center;gap:24px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
 .brand{font-weight:700;font-size:18px;letter-spacing:.5px}.brand span{color:var(--acc);margin-left:4px}
 nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{background:none;border:1px solid transparent;color:var(--mut);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+nav button{background:none;border:1px solid transparent;color:var(--mut);padding:5px 8px;font-size:13px !important;border-radius:6px;cursor:pointer;font:inherit}
 nav button:hover{color:var(--txt)}nav button.active{color:var(--txt);background:var(--panel2);border-color:var(--line)}
 main{padding:16px 20px;max-width:1400px;margin:0 auto}
 .tab{display:none}.tab.active{display:block}

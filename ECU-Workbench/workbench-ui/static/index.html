@@ -19,6 +19,7 @@
     <button data-tab="wizB">Wizard B · MS43</button>
     <button data-tab="profiles">Tune Profiles</button>
     <button data-tab="mapedit">Map Editor</button>
+    <button data-tab="flash">Flash</button>
     <button data-tab="me7">ME7.5 Tools</button>
     <button data-tab="ms43">MS43 Tools</button>
     <button data-tab="calc">Calculators</button>
@@ -303,6 +304,44 @@ ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}=
   </div>
 </section>
 
+<!-- ================= FLASH ================= -->
+<section id="flash" class="tab">
+  <div class="row between"><h2>Flash</h2><div class="row"><span class="muted">Cable port</span><select id="flPort"></select>
+    <span class="muted">Baud</span><input id="flBaud" value="57600" size="6"><button class="btn ghost" id="flRefresh">↻</button></div></div>
+  <div class="grid2">
+    <div class="card">
+      <h2>Bosch ME7.5: boot mode</h2>
+      <div id="flMe7Tools"></div>
+      <p class="muted">Bench-wire and put the ECU in boot mode first (Wizard A, steps 1–2). Uses HaniCore's me7boot and the open-source C167BootTool, run on this PC.</p>
+      <h3>1 · Read the ECU (mandatory backup)</h3>
+      <button class="btn" data-me7="read">▶ Boot-mode read → ME7.5/backups/ecu_read_*.bin</button>
+      <ul id="flMe7Reads" class="muted"></ul>
+      <h3>2 · Image to write</h3>
+      <select id="flMe7Img" style="width:100%"></select>
+      <div id="flMe7Cs"></div>
+      <p class="muted">Bosch images must pass ME7Sum. HaniCore release images are written as-is (don't checksum-correct them).</p>
+      <h3>3 · Write + full readback verify</h3>
+      <div class="row"><input id="flMe7Confirm" placeholder="type FLASH" size="10"><button class="btn warn" data-me7="write">⚡ Write &amp; verify</button><button class="btn ghost" data-me7="verify">Verify only</button></div>
+      <pre class="out console" id="flMe7Con">—</pre>
+    </div>
+    <div class="card">
+      <h2>Siemens MS43: MS4X Flasher</h2>
+      <p class="muted">MS4X Flasher talks to the DME over K-line and checks checksums again on write. This app gets the file ready and checks it first.</p>
+      <h3>1 · Read the DME (mandatory backup)</h3>
+      <div class="row wrap"><button class="btn" data-launch="ms4x_flasher">▶ Launch MS4X Flasher</button><button class="btn ghost" data-open="MS43/backups">Open MS43/backups</button></div>
+      <p class="muted">In MS4X Flasher: Read → Full. Save the file into <code>MS43/backups</code>, then ↻.</p>
+      <div id="flMsBak"></div>
+      <h3>2 · Image to write</h3>
+      <select id="flMsImg" style="width:100%"></select>
+      <div id="flMsCs"></div>
+      <h3>3 · Prepare the flash file</h3>
+      <div class="row"><input id="flMsConfirm" placeholder="type FLASH" size="10"><button class="btn warn" id="flMsPrep">Prepare flash-ready file</button><button class="btn ghost" data-open="MS43/flash-ready">Open folder</button></div>
+      <div id="flMsOut"></div>
+    </div>
+  </div>
+  <p class="muted">Every read, write and prepare is logged to <code>flash-log.jsonl</code> with file hashes.</p>
+</section>
+
 <!-- ================= ME7.5 ================= -->
 <section id="me7" class="tab">
   <div class="grid2">
@@ -426,5 +465,6 @@ ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}=
 <script src="/static/photos.js"></script>
 <script src="/static/mapeditor.js"></script>
 <script src="/static/profiles.js"></script>
+<script src="/static/flash.js"></script>
 </body>
 </html>

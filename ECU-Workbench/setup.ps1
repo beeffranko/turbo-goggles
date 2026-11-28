@@ -11,7 +11,8 @@ $repos = @(
   @("https://github.com/nyetwurk/ecuxplot.git",              "ME7.5\tools\ecuxplot"),
   @("https://github.com/ms4x-net/ms43.git",                  "MS43\xdf-bins\ms43"),
   @("https://github.com/ms4x-net/MS43X-Custom-Firmware.git", "MS43\flasher\MS43X-Custom-Firmware"),
-  @("https://github.com/ms4x-net/ms4x_flasher.git",          "MS43\flasher\ms4x_flasher")
+  @("https://github.com/ms4x-net/ms4x_flasher.git",          "MS43\flasher\ms4x_flasher"),
+  @("https://github.com/EcuProg7/C167BootTool.git",          "ME7.5\tools\C167BootTool")
 )
 "ME7.5\tools","ME7.5\firmware-hanicore","ME7.5\xdf-bins","ME7.5\backups","MS43\flasher","MS43\xdf-bins","MS43\backups" |
   ForEach-Object { New-Item -ItemType Directory -Force -Path $_ | Out-Null }

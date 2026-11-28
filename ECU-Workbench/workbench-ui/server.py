@@ -32,6 +32,7 @@ REPOS = {
     "ms43 (XDFs + MS430069 bins)": "MS43/xdf-bins/ms43",
     "MS43X-Custom-Firmware": "MS43/flasher/MS43X-Custom-Firmware",
     "ms4x_flasher": "MS43/flasher/ms4x_flasher",
+    "C167BootTool": "ME7.5/tools/C167BootTool",
 }
 
 BROWSABLE = {
@@ -314,6 +315,7 @@ SETUP_REPOS = [
     ("ms43 (XDF + 430069)",   "https://github.com/ms4x-net/ms43.git",                  "MS43/xdf-bins/ms43"),
     ("MS43X-Custom-Firmware", "https://github.com/ms4x-net/MS43X-Custom-Firmware.git", "MS43/flasher/MS43X-Custom-Firmware"),
     ("ms4x_flasher",          "https://github.com/ms4x-net/ms4x_flasher.git",          "MS43/flasher/ms4x_flasher"),
+    ("C167BootTool (ME7 boot mode, GPL-3)", "https://github.com/EcuProg7/C167BootTool.git", "ME7.5/tools/C167BootTool"),
 ]
 # GitHub repos whose latest *release asset* we also try to pull (Windows binaries).
 SETUP_RELEASES = [
@@ -752,6 +754,8 @@ import profiles as profiles_mod  # noqa: E402
 app.include_router(profiles_mod.make_router(ROOT, safe_path))
 import checksums as checksums_mod  # noqa: E402
 app.include_router(checksums_mod.make_router(ROOT, safe_path, find_me7sum))
+import flash as flash_mod  # noqa: E402
+app.include_router(flash_mod.make_router(ROOT, safe_path, find_me7sum))
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
