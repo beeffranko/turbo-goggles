@@ -274,3 +274,252 @@ $("#trigList").onchange = e => { const i = +e.target.dataset.trig; let d = store
 
 // ---------- boot ----------
 loadStatus(); loadFiles(); loadMe7Files().then(renderCmds); loadPins(); renderMs43(); loadMs43Bins(); renderTrig(); renderCmds();
+
+// ============================ SETUP (streaming) ============================
+async function streamNDJSON(path, body, onLine) {
+  const r = await fetch(path, { method: "POST", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch {} throw new Error(m); }
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+  for (;;) {
+    const { value, done } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true }); let i;
+    while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.trim()) onLine(JSON.parse(l)); }
+  }
+  if (buf.trim()) onLine(JSON.parse(buf));
+}
+const ICONS = { ok: "✓", warn: "!", error: "✕", running: "…" };
+$("#runSetup").onclick = async () => {
+  const m = $("#setupModal"), steps = $("#setupSteps"); m.hidden = false; steps.innerHTML = ""; $("#setupBar").style.width = "0%";
+  const seen = {};
+  try {
+    await streamNDJSON("/api/setup", null, e => {
+      if (e.pct != null) $("#setupBar").style.width = e.pct + "%";
+      if (e.step) {
+        let row = seen[e.step];
+        if (!row) { row = document.createElement("div"); row.className = "s"; steps.append(row); seen[e.step] = row; }
+        row.className = "s " + (e.status || "running");
+        row.innerHTML = `<span class="ic">${ICONS[e.status] || "…"}</span><span><b>${esc(e.step)}</b> — ${esc(e.msg || "")}</span>`;
+        steps.scrollTop = steps.scrollHeight;
+      }
+      if (e.done) { $("#setupBar").style.width = "100%"; toast(e.ok ? "Setup complete" : "Setup finished with warnings"); loadStatus(); loadMs43Bins(); loadPins(); }
+    });
+  } catch (err) { toast("setup error: " + err.message); }
+};
+$("#setupClose").onclick = () => $("#setupModal").hidden = true;
+
+// streaming command runner → target <pre>
+async function runToConsole(argv, consoleEl) {
+  const el = typeof consoleEl === "string" ? $(consoleEl) : consoleEl;
+  el.textContent = ""; 
+  try {
+    await streamNDJSON("/api/run-stream", { argv }, e => {
+      if (e.line != null) { el.textContent += e.line + "\n"; el.scrollTop = el.scrollHeight; }
+      if (e.done) { el.textContent += `\n[exit ${e.rc}]\n`; el.scrollTop = el.scrollHeight; }
+    });
+  } catch (err) { el.textContent += "\n! " + err.message + "\n"; }
+}
+
+// ============================ WIZARD SHELL ============================
+function initWizard(root) {
+  const steps = $$(".wstep", root);
+  function openStep(s) { steps.forEach(x => x.classList.toggle("open", x === s)); }
+  steps.forEach((s, i) => {
+    $(".whd", s).onclick = () => { if (!s.classList.contains("locked")) openStep(s); };
+    const nx = $(".next", s);
+    if (nx) nx.onclick = () => { s.classList.add("done"); const n = steps[i + 1]; if (n) { n.classList.remove("locked"); openStep(n); } };
+  });
+  if (steps[0]) openStep(steps[0]);
+}
+// active-port selectors shared with the scanner
+async function fillPortPickers() {
+  let ports = [];
+  try { ports = (await api("/api/ports")).ports || []; } catch {}
+  const opts = ports.length ? ports.map(p => `<option value="${esc(p.device)}">${esc(p.device)}${p.family === "ftdi" ? " (FTDI)" : ""}</option>`).join("")
+    : `<option value="COM3">COM3</option><option value="/dev/ttyUSB0">/dev/ttyUSB0</option>`;
+  ["#wizAPort", "#wizBPort"].forEach(s => { const el = $(s); if (el) { const v = el.value; el.innerHTML = opts; if ([...el.options].some(o => o.value === v)) el.value = v; } });
+}
+const activePort = which => ($(which)?.value) || "COM3";
+
+// ============================ SVG DIAGRAMS ============================
+function svgWire(x1, y1, x2, y2, col) { return `<path class="wire" stroke="${col}" d="M${x1} ${y1} H${(x1 + x2) / 2} V${y2} H${x2}"/>`; }
+function drawA1() {
+  const el = $("#svgA1"); if (!el) return;
+  const rows = [
+    ["1+2", "GND", "#8b96a8", "OBD 4/5 · PSU −"],
+    ["62", "KL30 +12V const", "#f85149", "PSU +12V"],
+    ["3", "KL15 +12V sw ⟳", "#d29922", "switch → +12V"],
+    ["21", "Main-relay sense", "#e08a2b", "+12V"],
+    ["43", "K-Line", "#3fb950", "OBD pin 7"],
+  ];
+  let s = `<rect class="pinbox" x="20" y="24" width="150" height="250" rx="8"/><text class="lbl" x="34" y="18">ME7.5 T121</text>`;
+  rows.forEach((r, i) => { const y = 54 + i * 44;
+    s += `<circle cx="170" cy="${y}" r="5" fill="${r[2]}"/><text class="lbl" x="30" y="${y - 8}">${r[0]} ${r[1]}</text>`;
+    s += svgWire(175, y, 320, y, r[2]) + `<text class="lbl" x="326" y="${y + 4}">${r[3]}</text>`;
+  });
+  s += `<rect class="pinbox" x="320" y="250" width="120" height="70" rx="6"/><text class="lbl" x="330" y="268">OBD2 female</text>
+    <text class="lbl" x="330" y="286">7 K · 4/5 GND</text><text class="lbl" x="330" y="304">16 +12V</text>`;
+  el.innerHTML = s;
+}
+function drawA2() {
+  const el = $("#svgA2"); if (!el) return;
+  let s = `<rect class="pinbox" x="20" y="24" width="420" height="290" rx="8"/><text class="lbl" x="34" y="18">ME7.5 PCB (top)</text>`;
+  s += `<rect class="chip" x="60" y="70" width="120" height="120" rx="4"/><text class="lbl" x="78" y="135">C167CR</text><text class="lbl" x="70" y="200">Infineon CPU</text>`;
+  // TSOP44 flash with pin1 dot + pin24 highlight
+  s += `<rect class="chip" x="250" y="70" width="150" height="150" rx="4"/><text class="lbl" x="268" y="140">29F800BB</text><text class="lbl" x="262" y="158">TSOP-44</text>`;
+  s += `<circle class="p1dot" cx="262" cy="82" r="4"/><text class="lbl" x="250" y="66">pin1</text>`;
+  // pin24 opposite corner
+  s += `<rect class="hot" x="246" y="210" width="24" height="18" rx="3"/><text class="lbl" x="214" y="246">pin 24</text>`;
+  s += `<path class="wire" stroke="#f85149" d="M246 219 H150 V300"/><circle cx="150" cy="300" r="5" fill="#8b96a8"/><text class="lbl" x="158" y="304">1kΩ → GND</text>`;
+  el.innerHTML = s;
+}
+function drawB1() {
+  const el = $("#svgB1"); if (!el || !PIN) return;
+  const map = {};
+  PIN.ms43.rows.forEach(r => { map[r.signal] = r; });
+  const rows = [
+    ["X60004 26", "KL30 +12V const", "#f85149", "PSU +12V"],
+    ["X60004 33", "KL15 +12V sw ⟳", "#d29922", "switch → +12V"],
+    ["X60004 32", "TXD / K-Line", "#3fb950", "OBD 7+8 bridged"],
+    ["X60001 4/5/6", "GND", "#8b96a8", "PSU −"],
+    ["X60001 7", "KL87 main relay", "#e08a2b", "+12V"],
+  ];
+  let s = `<rect class="pinbox" x="20" y="24" width="170" height="300" rx="8"/><text class="lbl" x="34" y="18">MS43 X60004 / X60001</text>`;
+  rows.forEach((r, i) => { const y = 54 + i * 52;
+    s += `<circle cx="190" cy="${y}" r="5" fill="${r[2]}"/><text class="lbl" x="30" y="${y - 8}">${r[0]} ${r[1]}</text>`;
+    s += svgWire(195, y, 330, y, r[2]) + `<text class="lbl" x="336" y="${y + 4}">${r[3]}</text>`;
+  });
+  s += `<rect class="pinbox" x="330" y="278" width="124" height="64" rx="6"/><text class="lbl" x="338" y="298">OBD2 female</text><text class="lbl" x="338" y="314">7+8 K · 16 +12V</text><text class="lbl" x="338" y="330">4/5 GND</text>`;
+  el.innerHTML = s;
+}
+
+// ============================ WIZARD A wiring table ============================
+function wizAPinTable() {
+  if (!PIN) return;
+  $("#wizAPinTbl").innerHTML = `<thead><tr><th>Pin</th><th>Signal</th><th>Bench</th><th>Ev.</th></tr></thead><tbody>` +
+    PIN.me75.rows.map(r => `<tr><td>${esc(r.pin)}</td><td>${esc(r.signal)}</td><td>${esc(r.bench)}</td><td><span class="ev ${esc(r.evidence)}">${esc(r.evidence)}</span></td></tr>`).join("") + `</tbody>`;
+}
+function wizBPinTable() {
+  if (!PIN) return;
+  $("#wizBPinTbl").innerHTML = `<thead><tr><th>Conn</th><th>Pin</th><th>Signal</th><th>Bench</th><th>Ev.</th></tr></thead><tbody>` +
+    PIN.ms43.rows.map(r => `<tr><td>${esc(r.conn)}</td><td>${esc(r.pin)}</td><td>${esc(r.signal)}</td><td>${esc(r.bench)}</td><td><span class="ev ${esc(r.evidence)}">${esc(r.evidence)}</span></td></tr>`).join("") + `</tbody>`;
+}
+
+// ============================ BOOT-MODE COUNTDOWN ============================
+$("#bootStart") && ($("#bootStart").onclick = () => {
+  const bs = $$("#bootSeq .bs"), c = $("#bootCount"), seq = [1200, 1200, 1200, 0];
+  bs.forEach(b => b.className = "bs"); let i = 0;
+  function phase() {
+    if (i > 0) bs[i - 1].classList.add("done");
+    if (i >= bs.length) { c.textContent = "release!"; c.className = "count go"; return; }
+    bs[i].classList.add("active");
+    if (i === 3) { // 3-second hold countdown
+      c.className = "count warn"; let t = 3.0;
+      const h = setInterval(() => { t -= 0.1; c.textContent = t.toFixed(1); if (t <= 0) { clearInterval(h); c.textContent = "release!"; c.className = "count go"; bs[3].classList.add("done"); } }, 100);
+    } else { c.className = "count"; c.textContent = "▶"; }
+    const d = seq[i]; i++; if (i <= 3) setTimeout(phase, d || 50);
+  }
+  phase();
+});
+
+// ============================ EEPROM PATCHER ============================
+function eepRow(off, val) {
+  return `<tr><td><input class="mono" value="${off}" size="6" data-off></td><td><input class="mono" value="${val}" size="6" data-val></td><td><button class="btn ghost" data-del>×</button></td></tr>`;
+}
+function initEeprom() {
+  const tb = $("#eepEdits tbody"); if (!tb) return;
+  tb.innerHTML = eepRow("0x12", "0x02") + eepRow("0x22", "0x02");
+  $("#eepAddRow").onclick = () => tb.insertAdjacentHTML("beforeend", eepRow("0x00", "0x00"));
+  tb.onclick = e => { if (e.target.dataset.del !== undefined) e.target.closest("tr").remove(); };
+  async function refreshSrc() {
+    try { const j = await api("/api/files/me7-backups"); $("#eepSrc").innerHTML = j.files.map(f => `<option>${esc(f.path)}</option>`).join("") || `<option value="">— read EEPROM first —</option>`; } catch {}
+  }
+  $("#eepRefresh").onclick = refreshSrc; refreshSrc();
+  $("#eepReadRun").onclick = () => {
+    const argv = $("#eepReadArgs").value.replace("{port}", activePort("#wizAPort")).split(/\s+/);
+    runToConsole(argv, "#wizAConsole");
+  };
+  $("#eepPatch").onclick = async () => {
+    const edits = $$("#eepEdits tbody tr").map(tr => ({ offset: $("[data-off]", tr).value, value: $("[data-val]", tr).value }));
+    const body = { file: $("#eepSrc").value, edits, page_size: $("#eepCsOn").checked ? +$("#eepPageSize").value : 0, checksum: $("#eepCsOn").checked ? "sum16_le_last2" : "none" };
+    if (!body.file) return toast("Select a source file");
+    try {
+      const j = await post("/api/eeprom-patch", body);
+      $("#eepDiff").textContent = `⚠ ${j.warning}\n\n→ ${j.output}  (${j.size} bytes)\nchanged bytes: ${j.diff_count}\n` +
+        j.diff.map(d => `  ${d.offset}: ${d.old} → ${d.new}`).join("\n") +
+        (j.checksum_pages.length ? `\npage checksums rewritten: ${j.checksum_pages.length}` : "");
+      $("#eepWriteArgs").value = $("#eepWriteArgs").value.replace("{file}", j.output);
+      toast("Patched — review the diff"); refreshSrc();
+    } catch (e) { $("#eepDiff").textContent = "error: " + e.message; }
+  };
+  $("#eepWriteRun").onclick = () => {
+    const argv = $("#eepWriteArgs").value.replace("{port}", activePort("#wizAPort")).split(/\s+/);
+    runToConsole(argv, "#wizAConsole");
+  };
+}
+
+// ============================ WIZARD A step 4 ============================
+async function wizAFixFiles() {
+  try { const [a, b] = await Promise.all([api("/api/files/me7-backups"), api("/api/files/me7-xdf-bins")]);
+    const bins = [...a.files, ...b.files].filter(f => /\.(bin|ori)$/i.test(f.path));
+    $("#fixFile").innerHTML = bins.map(f => `<option>${esc(f.path)}</option>`).join("") || `<option value="">— no bins —</option>`;
+  } catch {}
+}
+$("#fixRefresh") && ($("#fixRefresh").onclick = wizAFixFiles);
+async function wizFix(fix) {
+  const file = $("#fixFile").value; if (!file) return toast("No bin");
+  $("#wizAConsole2").textContent = "running me7sum…";
+  try { const j = await post("/api/me7sum", { file, fix });
+    $("#wizAConsole2").textContent = `$ ${j.cmd}\n(exit ${j.returncode})\n\n${j.stdout}${j.stderr || ""}${j.output ? "\n→ " + j.output : fix ? "\n→ no file written (no correctable errors)" : ""}`;
+    if (j.output) wizAFixFiles();
+  } catch (e) { $("#wizAConsole2").textContent = e.message; }
+}
+$("#fixVerify") && ($("#fixVerify").onclick = () => wizFix(false));
+$("#fixFix") && ($("#fixFix").onclick = () => wizFix(true));
+// wizard KRKTE quick calc (mirrors calc tab)
+function wizKrkte() {
+  const AIR = 1.293, disp = 1796 / 4, afr = 14.7, rho = 0.745;
+  const flow0 = +$("#wzInj").value, press = +$("#wzPress").value, flow = flow0 * Math.sqrt(press / 3.0);
+  const mgms = flow * rho * 1000 / 60000, k = (disp * AIR / afr) / mgms / 100;
+  $("#wzKrkte").textContent = k.toFixed(5); $("#wzFlow").textContent = flow.toFixed(0);
+}
+["#wzInj", "#wzPress"].forEach(s => $(s) && $(s).addEventListener("change", wizKrkte));
+
+// ============================ WIZARD B step 2 ============================
+const WIZB_CHECK = [
+  ["Full read 512 KB backup", "MS4X Flasher → connect → full read. Save to MS43/backups with VIN+date. Read twice, compare."],
+  ["Pick base binary", "MS430069 512 KB from MS43/xdf-bins/ms43/firmware matching chassis/engine/market, or MS43X standalone (EWS removed natively, MAP/Alpha-N + boost)."],
+  ["Stock + patchlist (optional)", "If using stock 430069: load the matching XDF v1.16 in TunerPro RT and apply [PATCH] Immobilizer Bypass from the community patchlist."],
+  ["Full write", "MS4X Flasher → write program+data. Steady 12–13.8 V supply, don't touch the cable until it reports success."],
+  ["Verify", "Power-cycle, read back and compare, clear faults, confirm SW ID (0069 / X001)."],
+];
+function renderWizB() {
+  const done = store.get("wizBdone", []);
+  const el = $("#wizBCheck"); if (!el) return;
+  el.innerHTML = WIZB_CHECK.map(([t, d], i) => `<label class="step ${done.includes(i) ? "done" : ""}"><input type="checkbox" data-wb="${i}" ${done.includes(i) ? "checked" : ""}><div><div class="t"><b>${i + 1}. ${t}</b></div><div class="d">${d}</div></div></label>`).join("");
+}
+$("#wizBCheck") && ($("#wizBCheck").onchange = e => { const i = +e.target.dataset.wb; let d = store.get("wizBdone", []); d = e.target.checked ? [...new Set([...d, i])] : d.filter(x => x !== i); store.set("wizBdone", d); renderWizB(); });
+async function wizBBins() {
+  try { const j = await api("/api/files/ms43-xdf-bins"), k = await api("/api/files/ms43x-firmware");
+    const bins = [...j.files, ...k.files].filter(f => /\.bin$/i.test(f.path));
+    const el = $("#wizBBins tbody"); if (el) el.innerHTML = bins.map(f => `<tr><td><code>${esc(f.path.split("/").pop())}</code></td><td>${f.size === 524288 ? '<span class="tag ok">512 KB</span>' : fmtSize(f.size)}</td></tr>`).join("");
+  } catch {}
+}
+
+// hook launch/open buttons inside wizard B (reuse global handlers already bound by querySelectorAll at load — rebind for wizard-only buttons)
+$$("#wizB [data-launch]").forEach(b => b.onclick = async () => { try { const j = await post("/api/launch", { tool: b.dataset.launch }); $("#wizBLaunch").textContent = "launched: " + j.launched.join(" "); } catch (e) { $("#wizBLaunch").textContent = e.message; } });
+$$("#wizB [data-open]").forEach(b => b.onclick = () => openFolder(b.dataset.open));
+
+// rescan buttons
+$("#wizARescan") && ($("#wizARescan").onclick = fillPortPickers);
+$("#wizBRescan") && ($("#wizBRescan").onclick = fillPortPickers);
+
+// re-render diagrams when the pinout tab is edited / loaded
+const _loadPins = loadPins;
+loadPins = async function () { await _loadPins(); wizAPinTable(); wizBPinTable(); drawB1(); };
+
+// ============================ WIZARD BOOT ============================
+initWizard($("#wizA")); initWizard($("#wizB"));
+drawA1(); drawA2(); wizKrkte(); initEeprom(); wizAFixFiles(); renderWizB(); wizBBins(); fillPortPickers();
+loadPins();  // reassigned version: populates PIN then renders wizard pin tables + drawB1()
+// refresh pickers whenever a wizard tab opens
+$$('#tabs button[data-tab="wizA"],#tabs button[data-tab="wizB"]').forEach(b => b.addEventListener("click", fillPortPickers));

@@ -38,6 +38,24 @@ ECU-Workbench/
 ```
 Cloned repos, backups and local config are git-ignored. Only the workbench itself is versioned.
 
+
+## One-click launch (GUI wizard app)
+
+Double-click **`Launch-ECU-Workbench.sh`** (Linux/macOS) or **`Launch-ECU-Workbench.bat`** (Windows).
+It creates a `.venv`, installs FastAPI/uvicorn/pyserial if missing, starts the server, and opens the browser.
+
+The dashboard adds two **guided wizards** with on-screen SVG diagrams and live streaming consoles:
+
+* **Wizard A — ME7.5 (1.8T → M42 standalone):** step-locked flow — (1) 121-pin + OBD2 wiring diagram, (2) opened-PCB boot-mode map (C167CR + 29F800BB TSOP-44, pin-24 highlight) with a 4-step hold/countdown timer, (3) 95040 read + a **transparent, byte-level immo-off patcher** that shows a full before/after diff and never writes without you reviewing it, (4) one-click ME7Sum checksum fix + M42B18 KRKTE quick calc.
+* **Wizard B — MS43 (M54 standalone):** X60004/X60001 wiring diagram, backup/flash checklist, one-click MS4X Flasher / TunerPro launch, MS430069 + MS43X base-bin inventory.
+
+Top-bar **⚙ Run / update setup** streams a live progress bar while it clones/updates every repo and tries the GitHub release binaries (ME7Sum .exe, MS43X, MS4X Flasher) — falling back to `DOWNLOAD_LINKS.md` when a host is blocked.
+
+### Safety / honesty notes on the wizards
+* The **immo-off patcher writes exactly the bytes you enter** and shows the diff. The pre-filled offsets (`0x12`, `0x22`) and the optional page-checksum method are **community starting points, not verified** — confirm the diff against a known-good immo-off dump for your exact DME/cluster before writing. A wrong edit bricks the EEPROM.
+* `me7_95040` read/write command strings are **editable templates** (flags vary by build); run the tool with no args to confirm its syntax.
+* MS43 pin numbers in Wizard B are the community values you supplied, shown for visual guidance and flagged **UNVERIFIED** — verify against the ms4x.net wiki / BMW ETM.
+
 ## Dashboard
 
 | Tab | What it does |

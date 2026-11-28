@@ -12,11 +12,21 @@
   <nav id="tabs">
     <button data-tab="home" class="active">Overview</button>
     <button data-tab="ports">COM / FTDI</button>
-    <button data-tab="me7">ME7.5 Bench</button>
-    <button data-tab="ms43">MS43 Bench</button>
-    <button data-tab="calc">M42B18 Calc</button>
+    <button data-tab="wizA">Wizard A · ME7.5</button>
+    <button data-tab="wizB">Wizard B · MS43</button>
+    <button data-tab="me7">ME7.5 Tools</button>
+    <button data-tab="ms43">MS43 Tools</button>
+    <button data-tab="calc">Calculators</button>
   </nav>
+  <button class="btn" id="runSetup">⚙ Run / update setup</button>
 </header>
+
+<!-- setup progress overlay -->
+<div id="setupModal" class="modal" hidden><div class="modalBox card">
+  <div class="row between"><h2>Environment setup</h2><button class="btn ghost" id="setupClose">Close</button></div>
+  <div class="progress big"><div id="setupBar"></div></div>
+  <div id="setupSteps" class="setupSteps"></div>
+</div></div>
 
 <main>
 <!-- ================= OVERVIEW ================= -->
@@ -82,6 +92,159 @@ echo 1 | sudo tee /sys/bus/usb-serial/devices/ttyUSB0/latency_timer
 ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}="1"</pre>
       <button class="btn ghost copy" data-copy="#linuxCmds">Copy</button>
       <p class="muted">Clones (CH340, PL2303) have no latency timer and often fail ME7 boot-mode timing.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= WIZARD A: ME7.5 ================= -->
+<section id="wizA" class="tab">
+  <div class="wizHead">
+    <h2>Wizard A — Bosch ME7.5 (1.8T → M42 standalone) bench &amp; flash</h2>
+    <div class="row"><span class="muted">Active port:</span> <select id="wizAPort" class="portPick"></select>
+      <button class="btn ghost" id="wizARescan">rescan</button></div>
+  </div>
+  <div class="wizSteps" id="wizASteps">
+    <!-- Step 1 -->
+    <div class="wstep" data-step="1">
+      <div class="whd"><span class="num">1</span><b>Bench power &amp; K-Line wiring</b><span class="ok">✓</span></div>
+      <div class="wbody">
+        <div class="grid2">
+          <div><svg id="svgA1" viewBox="0 0 460 340" class="diagram"></svg></div>
+          <div>
+            <table class="tbl pins" id="wizAPinTbl"></table>
+            <p class="muted">Pins 3/21/121 are <b>derived</b> from HaniCore's VAG→Porsche notes — confirm against the wiring diagram for your part number. Use a current-limited 12–13.8 V supply (≥5 A). Bridge the main relay or jumper KL87→KL15 so the ECU powers up on the bench.</p>
+          </div>
+        </div>
+        <button class="btn next">Done — next</button>
+      </div>
+    </div>
+    <!-- Step 2 -->
+    <div class="wstep locked" data-step="2">
+      <div class="whd"><span class="num">2</span><b>Boot-mode pin (29F800BB pin 24)</b><span class="ok">✓</span></div>
+      <div class="wbody">
+        <div class="grid2">
+          <div><svg id="svgA2" viewBox="0 0 460 340" class="diagram"></svg></div>
+          <div>
+            <p class="muted">Boot mode is only for a first flash, a bricked ECU, or a locked/unknown flash. Otherwise read/write over K-line (pin 43). Open the case; find the Infineon C167CR and the AM29F800BB (TSOP-44). Pin 1 is at the dot; count down that side — <b>pin 24 is the opposite corner</b>. Verify with continuity before shorting.</p>
+            <div class="bootmode">
+              <div class="bootseq" id="bootSeq">
+                <div class="bs" data-i="0">1 · 12 V <b>OFF</b></div>
+                <div class="bs" data-i="1">2 · hold 1 kΩ probe on <b>pin 24 → GND</b></div>
+                <div class="bs" data-i="2">3 · 12 V <b>ON</b></div>
+                <div class="bs" data-i="3">4 · release after <b>3 s</b></div>
+              </div>
+              <div class="countWrap">
+                <div class="count" id="bootCount">3.0</div>
+                <button class="btn" id="bootStart">Start boot-mode sequence</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="btn next">Done — next</button>
+      </div>
+    </div>
+    <!-- Step 3 -->
+    <div class="wstep locked" data-step="3">
+      <div class="whd"><span class="num">3</span><b>95040 EEPROM backup &amp; immo-off patch</b><span class="ok">✓</span></div>
+      <div class="wbody">
+        <div class="grid2">
+          <div class="card inner">
+            <h3>Read EEPROM (boot mode)</h3>
+            <p class="muted">Runs your configured <code>me7_95040</code>. Verify its flags first (Overview → External tools) — syntax varies by build. Output streams below.</p>
+            <input id="eepReadArgs" class="mono" value="me7_95040 --bootmode -r -p {port} ME7.5/backups/95040_orig.bin">
+            <button class="btn" id="eepReadRun">▶ Read 95040 → backups/95040_orig.bin</button>
+          </div>
+          <div class="card inner">
+            <h3>Immo-off patch <span class="tag bad">review every byte</span></h3>
+            <p class="muted">This flips the bytes you list and writes a new file — it does <b>not</b> know your cluster's real immo layout. The offsets below are community starting points; confirm the before/after diff against a known-good immo-off dump for <i>your</i> DME/cluster before writing anything.</p>
+            <div class="row"><label class="grow">Source <select id="eepSrc" class="grow"></select></label><button class="btn ghost" id="eepRefresh">↻</button></div>
+            <table class="tbl" id="eepEdits"><thead><tr><th>Offset</th><th>New value</th><th></th></tr></thead><tbody></tbody></table>
+            <button class="btn ghost" id="eepAddRow">+ add byte</button>
+            <label class="row"><input type="checkbox" id="eepCsOn"> rewrite page checksums
+              <input id="eepPageSize" value="16" size="4" title="page size (bytes)"> B/page, sum16-LE in last 2 bytes</label>
+            <button class="btn warn" id="eepPatch">Patch → new file + show diff</button>
+            <pre class="out" id="eepDiff">—</pre>
+            <input id="eepWriteArgs" class="mono" value="me7_95040 --bootmode -w -p {port} {file}">
+            <button class="btn" id="eepWriteRun">▶ Write patched EEPROM</button>
+          </div>
+        </div>
+        <pre class="out console" id="wizAConsole">console —</pre>
+        <button class="btn next">Done — next</button>
+      </div>
+    </div>
+    <!-- Step 4 -->
+    <div class="wstep locked" data-step="4">
+      <div class="whd"><span class="num">4</span><b>Flash calibration, checksum fix &amp; M42 scaling</b><span class="ok">✓</span></div>
+      <div class="wbody">
+        <p class="muted">Remove the boot pin and power normally. Read the full 1 MiB flash (NefMoto K-line, or HaniCore me7boot), edit, then fix checksums before flashing. Full flash/boot commands are on the <b>ME7.5 Tools</b> tab.</p>
+        <div class="grid2">
+          <div class="card inner">
+            <h3>One-click ME7Sum checksum fix</h3>
+            <div class="row"><label class="grow">Bin <select id="fixFile" class="grow"></select></label><button class="btn ghost" id="fixRefresh">↻</button></div>
+            <button class="btn" id="fixVerify">Verify</button>
+            <button class="btn warn" id="fixFix">Fix → new file in backups/</button>
+            <p class="muted">Flash only after this reports <b>zero</b> uncorrectable errors.</p>
+          </div>
+          <div class="card inner">
+            <h3>M42B18 KRKTE quick calc</h3>
+            <div class="row"><label>Injector <select id="wzInj"><option value="317">317 cc</option><option value="386">386 cc</option><option value="440" selected>440 cc</option></select></label>
+              <label>Pressure <select id="wzPress"><option value="3.0">3.0 bar</option><option value="4.0">4.0 bar</option></select></label></div>
+            <div class="kpis"><div class="kpi"><div class="k">KRKTE</div><div class="v" id="wzKrkte">—</div><div class="u">ms/%rl</div></div>
+              <div class="kpi"><div class="k">Eff. flow</div><div class="v" id="wzFlow">—</div><div class="u">cc/min</div></div></div>
+            <p class="muted">Full calculator with the working shown is on the <b>Calculators</b> tab.</p>
+          </div>
+        </div>
+        <pre class="out console" id="wizAConsole2">console —</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= WIZARD B: MS43 ================= -->
+<section id="wizB" class="tab">
+  <div class="wizHead">
+    <h2>Wizard B — Siemens MS43 (BMW M54 standalone) bench &amp; flash</h2>
+    <div class="row"><span class="muted">Active port:</span> <select id="wizBPort" class="portPick"></select>
+      <button class="btn ghost" id="wizBRescan">rescan</button></div>
+  </div>
+  <div class="wizSteps" id="wizBSteps">
+    <div class="wstep" data-step="1">
+      <div class="whd"><span class="num">1</span><b>Bench power &amp; K-Line wiring (X60001 / X60004)</b><span class="ok">✓</span></div>
+      <div class="wbody">
+        <div class="grid2">
+          <div><svg id="svgB1" viewBox="0 0 460 360" class="diagram"></svg></div>
+          <div>
+            <table class="tbl pins" id="wizBPinTbl"></table>
+            <p class="muted warnbox">MS43 pin numbers shown are <b>community values, not verified in this build</b> (ms4x.net was unreachable). Confirm each against the ms4x.net wiki (MS43 Pinout / Bench Flashing) or a BMW ETM before wiring. Edit them on the MS43 Tools tab and they'll update here.</p>
+          </div>
+        </div>
+        <button class="btn next">Done — next</button>
+      </div>
+    </div>
+    <div class="wstep locked" data-step="2">
+      <div class="whd"><span class="num">2</span><b>Backup DME &amp; flash MS430069 / MS43X</b><span class="ok">✓</span></div>
+      <div class="wbody">
+        <div class="grid2">
+          <div class="card inner">
+            <h3>Checklist</h3>
+            <div id="wizBCheck" class="steps"></div>
+          </div>
+          <div class="card inner">
+            <h3>Launch &amp; files</h3>
+            <div class="row wrap">
+              <button class="btn" data-launch="ms4x_flasher">▶ Launch MS4X Flasher</button>
+              <button class="btn" data-launch="tunerpro">▶ Launch TunerPro RT</button>
+            </div>
+            <div class="row wrap">
+              <button class="btn ghost" data-open="MS43/xdf-bins/ms43/firmware">MS430069 base bins</button>
+              <button class="btn ghost" data-open="MS43/flasher/MS43X-Custom-Firmware">MS43X standalone</button>
+              <button class="btn ghost" data-open="MS43/backups">Backups</button>
+            </div>
+            <pre class="out" id="wizBLaunch">—</pre>
+            <table class="tbl" id="wizBBins"><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>

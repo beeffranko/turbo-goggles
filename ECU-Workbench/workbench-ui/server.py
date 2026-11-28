@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -302,6 +302,269 @@ def save_pinouts(req: PinoutReq):
     local[req.table] = [{k: str(v) for k, v in r.items()} for r in req.rows]
     PINOUTS_LOCAL.write_text(json.dumps(local, indent=2))
     return {"saved": req.table, "rows": len(req.rows)}
+
+
+# ----------------------------------------------------------------------------
+# Auto-downloader / setup manager (streaming NDJSON progress)
+# ----------------------------------------------------------------------------
+SETUP_REPOS = [
+    ("ME7Sum",                "https://github.com/nyetwurk/ME7Sum.git",                "ME7.5/tools/ME7Sum"),
+    ("HaniCore",              "https://github.com/MartinHani/HaniCore.git",            "ME7.5/firmware-hanicore/HaniCore"),
+    ("ecuxplot",              "https://github.com/nyetwurk/ecuxplot.git",              "ME7.5/tools/ecuxplot"),
+    ("ms43 (XDF + 430069)",   "https://github.com/ms4x-net/ms43.git",                  "MS43/xdf-bins/ms43"),
+    ("MS43X-Custom-Firmware", "https://github.com/ms4x-net/MS43X-Custom-Firmware.git", "MS43/flasher/MS43X-Custom-Firmware"),
+    ("ms4x_flasher",          "https://github.com/ms4x-net/ms4x_flasher.git",          "MS43/flasher/ms4x_flasher"),
+]
+# GitHub repos whose latest *release asset* we also try to pull (Windows binaries).
+SETUP_RELEASES = [
+    ("ME7Sum (release .exe)",   "nyetlabs/ME7Sum",                "ME7.5/tools/ME7Sum-release"),
+    ("MS43X (release package)", "ms4x-net/MS43X-Custom-Firmware", "MS43/flasher/MS43X-release"),
+    ("MS4X Flasher (release)",  "ms4x-net/ms4x_flasher",          "MS43/flasher/ms4x_flasher-release"),
+]
+
+
+def _git(args, cwd=None, timeout=300):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=timeout)
+
+
+def setup_stream():
+    """Yield NDJSON lines describing each setup step."""
+    def ev(**k):
+        return json.dumps(k) + "\n"
+
+    if not shutil.which("git"):
+        yield ev(step="git", status="error", msg="git not found on PATH — install Git first")
+        yield ev(done=True, ok=False)
+        return
+
+    total = len(SETUP_REPOS) + len(SETUP_RELEASES) + 2
+    n = 0
+
+    for name, url, rel in SETUP_REPOS:
+        n += 1
+        dest = ROOT / rel
+        try:
+            if (dest / ".git").exists():
+                yield ev(step=name, status="running", msg=f"updating {rel}", pct=int(n / total * 100))
+                r = _git(["-C", str(dest), "pull", "--ff-only", "-q"])
+                ok = r.returncode == 0
+                yield ev(step=name, status="ok" if ok else "warn",
+                         msg="updated" if ok else "pull failed (local changes?) — kept existing clone")
+            else:
+                yield ev(step=name, status="running", msg=f"cloning {url}", pct=int(n / total * 100))
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                r = _git(["clone", "--depth", "1", url, str(dest)])
+                ok = r.returncode == 0
+                yield ev(step=name, status="ok" if ok else "error",
+                         msg="cloned" if ok else (r.stderr.strip()[-300:] or "clone failed"))
+        except Exception as e:
+            yield ev(step=name, status="error", msg=str(e)[:300])
+
+    # Release assets — best-effort; blocked networks just report a warning.
+    for name, repo, rel in SETUP_RELEASES:
+        n += 1
+        dest = ROOT / rel
+        yield ev(step=name, status="running", msg=f"querying GitHub release for {repo}", pct=int(n / total * 100))
+        try:
+            import urllib.request
+            req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
+                                         headers={"User-Agent": "ecu-workbench", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode())
+            assets = data.get("assets", [])
+            pick = None
+            for a in assets:  # prefer win/zip/exe
+                if any(t in a["name"].lower() for t in (".exe", "win", ".zip")):
+                    pick = a
+                    break
+            pick = pick or (assets[0] if assets else None)
+            if not pick:
+                yield ev(step=name, status="warn", msg=f"no downloadable asset in {data.get('tag_name','latest')}")
+                continue
+            dest.mkdir(parents=True, exist_ok=True)
+            out = dest / pick["name"]
+            areq = urllib.request.Request(pick["browser_download_url"], headers={"User-Agent": "ecu-workbench"})
+            with urllib.request.urlopen(areq, timeout=120) as resp, open(out, "wb") as f:
+                shutil.copyfileobj(resp, f)
+            if out.suffix.lower() == ".zip":
+                try:
+                    import zipfile
+                    with zipfile.ZipFile(out) as z:
+                        z.extractall(dest)
+                except Exception:
+                    pass
+            yield ev(step=name, status="ok", msg=f"downloaded {pick['name']} ({data.get('tag_name','')})")
+        except Exception as e:
+            yield ev(step=name, status="warn",
+                     msg=f"release not fetched ({str(e)[:120]}). Use DOWNLOAD_LINKS.md / in-browser download.")
+
+    # Build me7sum on Unix
+    n += 1
+    yield ev(step="build me7sum", status="running", msg="building ME7Sum from source", pct=int(n / total * 100))
+    if not IS_WIN and shutil.which("make") and shutil.which("gcc"):
+        src = ROOT / "ME7.5/tools/ME7Sum"
+        try:
+            r = subprocess.run(["make"], cwd=str(src), capture_output=True, text=True, timeout=300)
+            hit = list(src.glob("build/*/bin/me7sum"))
+            if hit:
+                (ROOT / "ME7.5/tools/bin").mkdir(parents=True, exist_ok=True)
+                link = ROOT / "ME7.5/tools/bin/me7sum"
+                try:
+                    if link.exists() or link.is_symlink():
+                        link.unlink()
+                    link.symlink_to(hit[0])
+                except Exception:
+                    shutil.copy2(hit[0], link)
+                yield ev(step="build me7sum", status="ok", msg=f"built {hit[0].name}")
+            else:
+                yield ev(step="build me7sum", status="warn",
+                         msg="build failed — install libgmp-dev (sudo apt install libgmp-dev)")
+        except Exception as e:
+            yield ev(step="build me7sum", status="warn", msg=str(e)[:200])
+    else:
+        yield ev(step="build me7sum", status="warn",
+                 msg="Windows / no toolchain — use ME7Sum-release .exe or run build.cmd")
+
+    n += 1
+    yield ev(step="verify", status="running", msg="verifying", pct=100)
+    report = []
+    for _, _, rel in SETUP_REPOS:
+        p = ROOT / rel
+        rev = _git(["-C", str(p), "rev-parse", "--short", "HEAD"]).stdout.strip() if (p / ".git").exists() else None
+        report.append({"path": rel, "ok": bool(rev), "rev": rev})
+    yield ev(step="verify", status="ok", msg="done", report=report)
+    yield ev(done=True, ok=all(r["ok"] for r in report), me7sum=bool(find_me7sum()))
+
+
+@app.post("/api/setup")
+def api_setup():
+    return StreamingResponse(setup_stream(), media_type="application/x-ndjson")
+
+
+# ----------------------------------------------------------------------------
+# Generic streaming command runner — whitelisted executables only
+# ----------------------------------------------------------------------------
+def _resolve_exe(token: str) -> str | None:
+    cfg = load_config()
+    aliases = {
+        "me7sum": find_me7sum(),
+        "me7_95040": cfg.get("me7_95040"),
+        "nefmoto": cfg.get("nefmoto"),
+        "hanicore_me7boot": sys.executable,  # python runs the .py
+    }
+    if token in aliases:
+        return aliases[token]
+    return None
+
+
+class StreamCmdReq(BaseModel):
+    argv: list[str]          # e.g. ["me7sum", "<file>", "<out>"]  — argv[0] is an alias
+    cwd_root: bool = True    # run from workbench ROOT
+
+
+@app.post("/api/run-stream")
+def run_stream(req: StreamCmdReq):
+    if not req.argv:
+        raise HTTPException(400, "empty argv")
+    exe = _resolve_exe(req.argv[0])
+    if not exe:
+        raise HTTPException(404, f"tool '{req.argv[0]}' is not configured. "
+                                 f"Set its path in Overview → External tools, or run Setup.")
+    if not Path(exe).exists() and shutil.which(exe) is None:
+        raise HTTPException(404, f"'{req.argv[0]}' resolves to '{exe}' which does not exist.")
+    # Resolve any argument that looks like a workbench-relative path, confining it to ROOT.
+    args = [exe]
+    for a in req.argv[1:]:
+        if a.startswith("-") or a == "":
+            args.append(a)
+        elif "/" in a or "\\" in a or a.endswith((".bin", ".ori", ".hex")):
+            args.append(str(safe_path(a)))
+        else:
+            args.append(a)
+
+    def gen():
+        yield json.dumps({"line": "$ " + " ".join(
+            f'"{x}"' if " " in x else x for x in args)}) + "\n"
+        try:
+            proc = subprocess.Popen(args, cwd=str(ROOT) if req.cwd_root else None,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, bufsize=1)
+        except Exception as e:
+            yield json.dumps({"line": f"! failed to start: {e}", "done": True, "rc": -1}) + "\n"
+            return
+        for line in iter(proc.stdout.readline, ""):
+            yield json.dumps({"line": line.rstrip("\n")}) + "\n"
+        proc.wait()
+        yield json.dumps({"done": True, "rc": proc.returncode}) + "\n"
+
+    return StreamingResponse(gen(), media_type="application/x-ndjson")
+
+
+# ----------------------------------------------------------------------------
+# 95040 EEPROM patcher — TRANSPARENT, user-reviewable byte edits.
+# Offsets/values are supplied by the client and echoed back; nothing is baked in
+# as authoritative. A full before/after hex diff is returned for the user to
+# verify against a known-good reference before writing anything to an ECU.
+# ----------------------------------------------------------------------------
+class EepromPatchReq(BaseModel):
+    file: str
+    edits: list[dict]        # [{"offset": "0x12", "value": "0x02"}, ...]
+    out_name: str | None = None
+    page_size: int = 0       # 0 = don't touch checksums; else len of each page
+    checksum: str = "none"   # "none" | "sum16_le_last2" (sum of page == stored last 2 bytes)
+
+
+def _parse_int(v) -> int:
+    if isinstance(v, int):
+        return v
+    v = str(v).strip()
+    return int(v, 16) if v.lower().startswith("0x") else int(v)
+
+
+@app.post("/api/eeprom-patch")
+def eeprom_patch(req: EepromPatchReq):
+    src = safe_path(req.file)
+    if not src.is_file():
+        raise HTTPException(404, "file not found")
+    data = bytearray(src.read_bytes())
+    orig = bytes(data)
+    applied = []
+    for e in req.edits:
+        off = _parse_int(e["offset"])
+        val = _parse_int(e["value"]) & 0xFF
+        if off < 0 or off >= len(data):
+            raise HTTPException(400, f"offset {hex(off)} out of range (size {len(data)})")
+        applied.append({"offset": hex(off), "old": f"0x{data[off]:02X}", "new": f"0x{val:02X}"})
+        data[off] = val
+
+    cs_report = []
+    if req.page_size and req.checksum == "sum16_le_last2":
+        ps = req.page_size
+        for p0 in range(0, len(data), ps):
+            page = data[p0:p0 + ps]
+            if len(page) < 3:
+                continue
+            body = sum(page[:-2]) & 0xFFFF
+            data[p0 + ps - 2] = body & 0xFF
+            data[p0 + ps - 1] = (body >> 8) & 0xFF
+            cs_report.append({"page": hex(p0), "sum16": f"0x{body:04X}"})
+
+    out_dir = src.parent if "backups" in str(src.parent) else ROOT / "ME7.5/backups"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / (req.out_name or f"{src.stem}_patched_{time.strftime('%Y%m%d-%H%M%S')}.bin")
+    out.write_bytes(data)
+
+    # byte-level diff for the UI
+    diff = [{"offset": hex(i), "old": f"0x{orig[i]:02X}", "new": f"0x{data[i]:02X}"}
+            for i in range(min(len(orig), len(data))) if orig[i] != data[i]][:256]
+    return {
+        "output": str(out.relative_to(ROOT)).replace("\\", "/"),
+        "size": len(data), "applied": applied, "checksum_pages": cs_report,
+        "diff": diff, "diff_count": len(diff),
+        "warning": "Offsets and checksum method are AS SUPPLIED and NOT verified by this app. "
+                   "Compare this diff against a known-good immo-off reference for your exact "
+                   "cluster/DME before writing. A wrong edit can brick the EEPROM.",
+    }
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

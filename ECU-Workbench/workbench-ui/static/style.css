@@ -46,3 +46,43 @@ pre{margin:0}.out,.cmd{background:#0a0d12;border:1px solid var(--line);border-ra
 .chk{color:var(--mut)}
 #toast{position:fixed;bottom:16px;right:16px;background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
+
+/* ---- setup modal ---- */
+.modal[hidden]{display:none}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:20;overflow:auto}
+.modalBox{max-width:720px;width:100%;margin:0}
+.progress.big{height:12px}
+.setupSteps{margin-top:12px;font:12px/1.5 ui-monospace,monospace;max-height:50vh;overflow:auto}
+.setupSteps .s{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
+.setupSteps .s .ic{width:16px;text-align:center}
+.s.ok .ic{color:var(--ok)}.s.warn .ic{color:var(--warn)}.s.error .ic{color:var(--bad)}.s.running .ic{color:var(--acc)}
+#runSetup{margin-left:auto}
+/* ---- wizards ---- */
+.wizHead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.portPick{min-width:160px}
+.wstep{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}
+.wstep.locked{opacity:.5;pointer-events:none}
+.wstep .whd{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--panel2);cursor:pointer}
+.wstep .whd .num{width:26px;height:26px;border-radius:50%;background:var(--acc);color:#061018;display:grid;place-items:center;font-weight:700;flex:none}
+.wstep.done .whd .num{background:var(--ok)}
+.wstep .whd .ok{margin-left:auto;color:var(--ok);opacity:0;font-size:18px}.wstep.done .whd .ok{opacity:1}
+.wstep .wbody{padding:14px;display:none}.wstep.open .wbody{display:block}
+.card.inner{background:var(--panel2);margin-bottom:0}
+.mono{width:100%;font:12px ui-monospace,monospace;margin:6px 0}
+.console{min-height:120px;max-height:300px;background:#05080c}
+/* boot-mode countdown */
+.bootmode{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:10px}
+.bootseq{display:grid;gap:6px;margin-bottom:10px}
+.bs{padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);transition:.2s}
+.bs.active{border-color:var(--acc);background:#1f6feb22;color:#fff}
+.bs.done{border-color:var(--ok);opacity:.6}
+.countWrap{display:flex;align-items:center;gap:14px}
+.count{font:700 42px ui-monospace,monospace;color:var(--acc);min-width:90px;text-align:center}
+.count.go{color:var(--ok)}.count.warn{color:var(--warn)}
+/* diagram labels */
+.diagram .wire{stroke-width:3;fill:none}
+.diagram .pinbox{fill:#0a0d12;stroke:#2a3240}
+.diagram .lbl{fill:var(--txt);font:11px ui-monospace,monospace}
+.diagram .chip{fill:#12161d;stroke:#3a4452}
+.diagram .hot{fill:#f8514933;stroke:var(--bad)}
+.diagram .p1dot{fill:var(--acc)}
