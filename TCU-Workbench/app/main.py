@@ -6,11 +6,16 @@ import platform
 import sys
 from pathlib import Path
 
+try:
+    import can
+except ImportError:  # pragma: no cover
+    can = None
+
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import canpack, codegen, flasher, hardware, jobs, setup_mgr
+from . import canpack, codegen, ews, flasher, hardware, jobs, setup_mgr
 from .canbench import BENCH, derived, list_profiles, load_profile
 from .config import DATA, DIRS, PORT, ROOT, WEB, ensure_dirs, load_settings, save_settings
 
@@ -233,6 +238,111 @@ def bridge_export(cfg: dict = Body(...)):
     save_settings({"bridge_config": cfg})
     return Response(blob, media_type="application/zip", headers={
         "Content-Disposition": f'attachment; filename="{out.name}.zip"', "X-Export-Path": str(out)})
+
+
+# --------------------------------------------------------------- EWS / ISN
+@app.get("/api/ews/info")
+def ews_info():
+    return {"modules": ews.MODULES, "default_dids": {k: f"0x{v:04X}" for k, v in ews.DEFAULT_DIDS.items()},
+            "options": ews.STANDALONE_OPTIONS, "refusals": ews.REFUSALS, "backups": ews.list_backups()}
+
+
+def _open_bus(body: dict):
+    if can is None:
+        raise RuntimeError("python-can is not installed")
+    interface = body.get("interface", "virtual")
+    channel = body.get("channel") or ("tcu-ews" if interface == "virtual" else None)
+    kwargs = {"interface": interface, "channel": channel}
+    if interface == "virtual":
+        kwargs["receive_own_messages"] = False
+    else:
+        kwargs["bitrate"] = int(body.get("bitrate") or 500000)
+    return can.Bus(**{k: v for k, v in kwargs.items() if v is not None})
+
+
+@app.post("/api/ews/read")
+def ews_read(body: dict = Body(...)):
+    """Read identity/ISN from a bench module. demo+virtual spins up a simulated EGS."""
+    try:
+        tx = int(str(body.get("tx", "0x6F1")), 0)
+        rx = int(str(body.get("rx", "0x612")), 0)
+        dids = {k: int(str(v), 0) for k, v in (body.get("dids") or {}).items()} \
+            or dict(ews.DEFAULT_DIDS)
+        bus = _open_bus(body)
+    except Exception as e:  # noqa: BLE001
+        _err(e)
+    sim = None
+    try:
+        if body.get("demo") and body.get("interface", "virtual") == "virtual":
+            sim_bus = _open_bus(body)
+            from .uds import EcuSim
+            sim = EcuSim(sim_bus, rx_id=tx, tx_id=rx, dids={
+                dids.get("VIN", 0xF190): b"WBADEMO0000000000",
+                dids.get("ISN", 0xF1A0): bytes.fromhex("A1B2C3D4E5F607"),
+                dids.get("HW_number", 0xF191): b"EGS8HP_HW_0477",
+                dids.get("SW_number", 0xF194): b"SW_1403",
+                dids.get("Supplier", 0xF18A): b"ZF",
+            }).start()
+        res = ews.read_identity(bus, tx, rx, dids, isn_label=body.get("isn_label", "ISN"))
+        if sim:
+            res["demo"] = True
+        return res
+    except Exception as e:  # noqa: BLE001
+        _err(e)
+    finally:
+        if sim:
+            sim.stop()
+            try:
+                sim.srv.tp.bus.shutdown()
+            except Exception:
+                pass
+        try:
+            bus.shutdown()
+        except Exception:
+            pass
+
+
+@app.post("/api/ews/compare")
+def ews_compare(body: dict = Body(...)):
+    return ews.compare_isn(body.get("a"), body.get("b"))
+
+
+@app.post("/api/ews/align")
+def ews_align(body: dict = Body(...)):
+    """Replace an ISN inside an EEPROM dump the user supplies (dump_hex or dump_path).
+
+    Saves a backup of the original and writes the aligned copy; returns offsets + files.
+    Edits a file only — writing back to the module is the user's own tool.
+    """
+    try:
+        if body.get("dump_hex"):
+            dump = bytes.fromhex(body["dump_hex"].replace(" ", ""))
+            src = body.get("label") or "dump"
+        elif body.get("dump_path"):
+            p = Path(body["dump_path"]).expanduser()
+            if not p.is_file():
+                raise FileNotFoundError(body["dump_path"])
+            dump = p.read_bytes()
+            src = p.name
+        else:
+            raise ValueError("provide dump_hex or dump_path")
+        old = bytes.fromhex(str(body["old_isn"]).replace(" ", "").replace(":", ""))
+        new = bytes.fromhex(str(body["new_isn"]).replace(" ", "").replace(":", ""))
+        aligned, offs = ews.align_isn_in_dump(dump, old, new)
+    except KeyError as e:
+        _err(ValueError(f"missing {e}"))
+    except Exception as e:  # noqa: BLE001
+        _err(e)
+    backup = ews.save_backup(f"{src}_original", dump, {"kind": "eeprom_dump_original"})
+    out = ews.save_backup(f"{src}_isn_aligned", aligned, {"kind": "eeprom_dump_aligned",
+          "offsets": offs, "old_isn": old.hex(" "), "new_isn": new.hex(" "), "from_backup": backup["file"]})
+    return {"offsets": offs, "count": len(offs), "size": len(aligned), "backup": backup, "aligned": out,
+            "aligned_hex": aligned.hex()}
+
+
+@app.get("/api/ews/backups")
+def ews_backups():
+    return ews.list_backups()
 
 
 # --------------------------------------------------------------- PlatformIO

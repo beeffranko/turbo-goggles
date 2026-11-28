@@ -33,6 +33,7 @@ URL (default `http://localhost:8080`, editable). The two don't share any state.
 | CAN Bench | python-can (virtual/slcan/gs_usb/socketcan/pcan/kvaser): periodic simulated ECU frames with live sliders; decodes GWS/EGS or GMLAN PRNDL frames. `virtual` + demo TCU works with no hardware. |
 | Bridge Generator | Inputs (analog 0.5–4.5 V, tach pulse, digital, MCP2515 CAN, const) → torque model (8-point curve, scale, pedal gamma) → profile frames with counters and optional sum8/xor8/CRC8 checksums. Exports a PlatformIO project (zip + `esp32-can-bridge/<name>/`), build/upload from the UI. |
 | DBC Browser | Browse the offline DBCs; check a built-in profile against a DBC. |
+| EWS / ISN Unlock | ISO-TP/UDS read of identity + stored ISN from a bench module, ISN compare (pairing check), EEPROM-dump ISN alignment for an owned pair (with mandatory backup), and the three legitimate standalone routes. Demo EGS on the virtual bus needs no hardware. |
 | Manual-Auth Tools | Path slots + checklist for WinKFP, E-Sys, PSdZData, SP-Daten, INPA/EDIABAS. |
 
 ## Data honesty, read this first
@@ -45,13 +46,14 @@ URL (default `http://localhost:8080`, editable). The two don't share any state.
 * opendbc's BMW `EngineTorque` (0x0A8) scaling is internally inconsistent (12-bit × 0.03125 caps at ±64 Nm).
 * Ultimate-NAG52 targets the classic ESP32 (`esp-wrover-kit`), not the ESP32-S3.
 * PCM Hammer targets P01/P59-family PCMs, so confirm T43 support in whatever tool you use for the 6L80 TCM.
-* Nothing here bypasses immobilisers; Wizard A lists the legitimate options.
+* **EWS / ISN:** the EWS page does diagnostics (read/compare ISN), aligns an EEPROM dump for a pair you own, and documents the standalone routes. It deliberately does **not** compute BMW's SecurityAccess seed→key, ship patched EWS-delete firmware, or program/clone keys — those are the theft-enabling parts. SecurityAccess sends a key you supply; it never derives one. Module diagnostic addresses and the ISN DID are placeholders marked unverified: set them from your car. Back up before writing anything to a module.
 
 ## Tests
 
 ```
 .venv/bin/pip install pytest httpx && .venv/bin/python -m pytest -q
 ```
+`tests/test_ews.py` checks ISO-TP multi-frame transport, UDS reads against a simulated ECU, and the ISN compare/align helpers;
 `tests/test_canpack.py` checks the packer against cantools for every profile signal;
 `tests/test_codegen_host.py` compiles the generated `config.h` + `can_pack.h` with g++ and checks the
 frames match the Python encoder bit-for-bit.

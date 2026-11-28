@@ -260,7 +260,7 @@ PAGES["wiz-zf"] = async (m) => {
         <ol class="guide"><li><b>Bring the matching DME</b> and run it on the bench/vehicle so the pairing stays intact (the most predictable option).</li>
         <li><b>Re-align the ISN</b> with dealer-level tools (ISTA/E-Sys with valid FSC/ISN data for <i>your</i> modules).</li>
         <li><b>Have the EGS software reflashed by a tuning tool</b> that supports immobiliser-off for ZF 8HP Gen 1, for your own donor unit. Back up the original flash first.</li></ol>
-        <p class="muted small">This workbench doesn't bypass the immobiliser itself. It gives you the wiring, CAN simulation and tool slots. Record your EGS's original I-level, HW/SW numbers and a full backup in <span class="mono">backups/</span> before changing anything.</p></div>
+        <p class="muted small">See the <b>EWS / ISN Unlock</b> page for a guided read/compare/align workflow. This workbench doesn't bypass the immobiliser itself; it gives you diagnostics, the alignment helper for an owned pair, and tool slots. Record your EGS's original I-level, HW/SW numbers and a full backup in <span class="mono">backups/</span> before changing anything.</p></div>
         <div class="card"><h2>Alpina B3 / D3 calibration</h2>
         <ol class="guide"><li>Read and save the donor EGS identification (ZB number, HW/SW, I-level) with E-Sys/INPA.</li>
         <li>In your SP-Daten/PSdZData, look up the Alpina B3/D3 EGS ZB/SGBM entries that match your EGS <b>hardware</b> number. Only flash a calibration released for that HW.</li>
@@ -574,6 +574,119 @@ PAGES.dbc = async (m) => {
   });
   load();
 };
+
+// ----------------------------------------------------------- EWS / ISN
+PAGES.ews = async (m) => {
+  await loadCommon();
+  const info = await api.get("/api/ews/info");
+  S.ews = S.ews || { read: {}, dump_hex: null, dump_name: null };
+  m.innerHTML = `<h1>EWS / ISN Unlock</h1><p class="sub">Handle the BMW EWS4 immobiliser pairing so a standalone ZF 8HP EGS will shift on the bench.</p>
+  <div class="banner info"><b>What this does:</b> reads the identity and stored ISN from a module you have on the bench, compares two modules' ISNs so you can tell whether they're paired, and — for a matched pair you own — aligns an EEPROM dump you supply (keeping a backup). It edits a file; your own tool writes it back.
+  <br><b>What it won't do</b> (these are the theft-enabling parts): ${info.refusals.map((r) => h(r.replace(/\.$/, ""))).join("; ")}. SecurityAccess here sends a key <i>you</i> supply — it never computes one.</div>
+
+  <div class="steps" id="ews-steps"></div><div class="ews-body"></div>`;
+  const steps = [
+    { title: "Read & compare ISN", render: ewsRead },
+    { title: "Standalone options", render: ewsOptions },
+    { title: "Align EEPROM (owned pair)", render: ewsAlign },
+    { title: "Backups", render: ewsBackups },
+  ];
+  S.wizStep.ews = S.wizStep.ews || 0;
+  const draw = () => {
+    $("#ews-steps", m).innerHTML = steps.map((s, i) => `<button class="${i === S.wizStep.ews ? "active" : ""}" data-i="${i}"><span class="small muted">Step ${i + 1}</span><b>${s.title}</b></button>`).join("");
+    $$("#ews-steps button", m).forEach((b) => (b.onclick = () => { S.wizStep.ews = +b.dataset.i; draw(); }));
+    const body = $(".ews-body", m); body.innerHTML = "";
+    safe(steps[S.wizStep.ews].render)(body, info);
+  };
+  draw();
+};
+
+function ewsRead(b, info) {
+  const mods = info.modules, r = S.ews.read;
+  b.innerHTML = `<div class="grid2">
+    <div class="card"><h2>Read a module on the bench</h2>
+      <div class="row"><label class="f">Module<select id="e-mod">${Object.entries(mods).map(([k, v]) => `<option value="${k}">${h(v.name)}</option>`).join("")}</select></label>
+      <label class="f">Interface<select id="e-if">${["virtual", "slcan", "gs_usb", "socketcan", "pcan"].map((x) => `<option>${x}</option>`).join("")}</select></label>
+      <label class="f">Channel<input id="e-ch" placeholder="can0 / COM5" style="width:130px"></label>
+      <label class="f">Bitrate<select id="e-br"><option>500000</option><option>100000</option></select></label></div>
+      <div class="row"><label class="f">Request ID (tx)<input id="e-tx" value="0x6F1" style="width:90px"></label>
+      <label class="f">Response ID (rx)<input id="e-rx" value="0x612" style="width:90px"></label>
+      <label class="f">ISN DID<input id="e-isn" value="${info.default_dids.ISN}" style="width:90px"></label>
+      <label class="f">Demo EGS<input type="checkbox" id="e-demo" checked></label></div>
+      <div id="e-modnote" class="small muted" style="margin:6px 0"></div>
+      <button class="btn primary" id="e-read">Read identity</button>
+      <div id="e-out" style="margin-top:12px"></div></div>
+    <div class="card"><h2>Compare two ISNs</h2><p class="small muted">Read your DME and EGS (or paste known values). Match = already paired; standalone with the matching DME just works.</p>
+      <label class="f">ISN A (e.g. DME)<input id="e-a" placeholder="A1 B2 C3 D4 E5 F6 07" value="${h(r.a || "")}"></label>
+      <label class="f">ISN B (e.g. EGS)<input id="e-b" placeholder="…" value="${h(r.b || "")}"></label>
+      <div class="row" style="margin-top:8px"><button class="btn" id="e-cmp">Compare</button>
+        <button class="btn" id="e-useA">Use last read → A</button><button class="btn" id="e-useB">→ B</button></div>
+      <div id="e-cmpout" style="margin-top:10px"></div></div></div>`;
+  const noteFor = () => { const mk = $("#e-mod").value; $("#e-modnote").innerHTML = `${mods[mk].verified ? "" : '<span class="badge warn">unverified addressing</span> '}${h(mods[mk].note)}`;
+    if (mk !== "custom") { $("#e-tx").value = "0x" + mods[mk].tx.toString(16).toUpperCase(); $("#e-rx").value = "0x" + mods[mk].rx.toString(16).toUpperCase(); } };
+  $("#e-mod").onchange = noteFor; noteFor();
+  $("#e-if").onchange = () => { $("#e-demo").disabled = $("#e-if").value !== "virtual"; };
+  $("#e-read").onclick = safe(async () => {
+    $("#e-out").innerHTML = '<span class="muted">Reading…</span>';
+    const res = await api.post("/api/ews/read", { interface: $("#e-if").value, channel: $("#e-ch").value,
+      bitrate: +$("#e-br").value, tx: $("#e-tx").value, rx: $("#e-rx").value, demo: $("#e-demo").checked,
+      dids: { VIN: info.default_dids.VIN, ISN: $("#e-isn").value, HW_number: info.default_dids.HW_number, SW_number: info.default_dids.SW_number } });
+    S.ews.read.last = res.isn_hex;
+    $("#e-out").innerHTML = `${res.demo ? '<span class="badge warn">DEMO EGS (simulated)</span>' : ""}<table><tr><th>Field</th><th>Value</th><th>Hex</th></tr>${Object.entries(res.fields).map(([k, v]) => `<tr><td>${h(k)}</td><td>${v.error ? `<span style="color:var(--err)">${h(v.error)}</span>` : h(v.ascii)}</td><td class="mono small">${h(v.hex || "")}</td></tr>`).join("")}</table>
+      ${res.isn_hex ? `<p class="small">ISN: <span class="mono">${h(res.isn_hex)}</span></p>` : ""}`;
+  });
+  $("#e-cmp").onclick = safe(async () => { S.ews.read.a = $("#e-a").value; S.ews.read.b = $("#e-b").value;
+    const r = await api.post("/api/ews/compare", { a: $("#e-a").value, b: $("#e-b").value });
+    const cls = { match: "ok", mismatch: "err", incomplete: "warn" };
+    $("#e-cmpout").innerHTML = `<span class="badge ${cls[r.status]}">${r.status}</span> ${r.status === "match" ? "paired — standalone with this DME works untouched." : r.status === "mismatch" ? "not paired — keep the matching DME, align the pair, or EWS-delete (step 2)." : "read or paste both ISNs."}`;
+  });
+  $("#e-useA").onclick = () => { if (S.ews.read.last) $("#e-a").value = S.ews.read.last; };
+  $("#e-useB").onclick = () => { if (S.ews.read.last) $("#e-b").value = S.ews.read.last; };
+}
+
+function ewsOptions(b, info) {
+  const rc = { low: "ok", medium: "warn", high: "err" };
+  b.innerHTML = `<div class="card"><h2>Three legitimate routes</h2>${info.options.map((o) => `<div class="chk" style="display:block"><span class="badge ${rc[o.risk]}">${o.risk} risk</span> <b>${h(o.title)}</b><p class="small" style="margin:4px 0 0">${h(o.text)}</p></div>`).join("")}</div>`;
+  b.append(checklist("ews.proc", ["Original EGS flash AND EEPROM backed up (step 4) before any change",
+    "Stable 13.5–14 V supply for any module write", "For EWS-delete: tool confirmed to support my exact EGS hardware number",
+    "Verified on the bench (gear changes, no immobiliser fault) before fitting to a car"]));
+  const mt = document.createElement("div"); mt.className = "card";
+  mt.innerHTML = `<h2>EWS-delete tool slot</h2><p class="small muted">This app does not generate an EWS-delete patch. Point it at the tool you own that does (same slots as the BMW tools page).</p><button class="btn" onclick="go('manual')">Edit tool paths</button>`;
+  b.append(mt);
+}
+
+function ewsAlign(b) {
+  b.innerHTML = `<div class="card"><h2>Align an ISN inside an EEPROM dump</h2>
+    <div class="banner warn small">For a transmission/engine pair you own. This rewrites the ISN bytes in a dump <b>file</b> so a mismatched owned pair matches; it keeps a backup of the original. It does not touch the module — write the aligned dump back with your own tool, at a stable voltage. Confirm this is the right EEPROM region first.</div>
+    <div class="row"><label class="f">EEPROM dump (.bin)<input type="file" id="a-file"></label><span id="a-finfo" class="small muted"></span></div>
+    <div class="row"><label class="f">Current ISN in dump<input id="a-old" placeholder="A1 B2 C3 D4 E5 F6 07"></label>
+      <label class="f">New ISN to write<input id="a-new" placeholder="same length"></label>
+      <button class="btn" id="a-find">Find ISN</button></div>
+    <button class="btn primary" id="a-go" disabled>Align & save (keeps backup)</button>
+    <div id="a-out" style="margin-top:12px"></div></div>`;
+  $("#a-file").onchange = () => { const f = $("#a-file").files[0]; if (!f) return;
+    const rd = new FileReader(); rd.onload = () => { S.ews.dump_hex = [...new Uint8Array(rd.result)].map((x) => x.toString(16).padStart(2, "0")).join("");
+      S.ews.dump_name = f.name; $("#a-finfo").textContent = `${f.name} · ${f.size} bytes`; $("#a-go").disabled = false; }; rd.readAsArrayBuffer(f); };
+  $("#a-find").onclick = safe(async () => {
+    if (!S.ews.dump_hex) return toast("Load a dump first", true);
+    const old = $("#a-old").value.replace(/[^0-9a-fA-F]/g, "");
+    if (!old) return toast("Enter the ISN to find", true);
+    const i = S.ews.dump_hex.indexOf(old.toLowerCase());
+    $("#a-out").innerHTML = i < 0 ? `<span class="badge err">not found</span> That ISN isn't in this dump.` : `<span class="badge ok">found</span> at byte offset ${i / 2}.`;
+  });
+  $("#a-go").onclick = safe(async () => {
+    const r = await api.post("/api/ews/align", { dump_hex: S.ews.dump_hex, label: S.ews.dump_name || "dump",
+      old_isn: $("#a-old").value, new_isn: $("#a-new").value });
+    const blob = new Blob([Uint8Array.from(r.aligned_hex.match(/../g).map((x) => parseInt(x, 16)))], { type: "application/octet-stream" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (S.ews.dump_name || "dump").replace(/\.bin$/, "") + "_isn_aligned.bin"; a.click();
+    $("#a-out").innerHTML = `<span class="badge ok">done</span> replaced at offset(s) ${r.offsets.join(", ")}. Backup of the original: <span class="mono small">${h(r.backup.file)}</span>. Aligned copy saved and downloaded.`;
+  });
+}
+
+async function ewsBackups(b) {
+  const list = await api.get("/api/ews/backups");
+  b.innerHTML = `<div class="card"><h2>EWS backups</h2>${list.length ? `<table><tr><th>Label</th><th>Time (UTC)</th><th>Size</th><th>SHA-256</th><th>File</th></tr>${list.map((x) => `<tr><td>${h(x.label)}</td><td class="mono small">${h(x.time)}</td><td>${x.size}</td><td class="mono small">${h((x.sha256 || "").slice(0, 16))}…</td><td class="mono small">${h(x.file)}</td></tr>`).join("")}</table>` : `<p class="muted">No backups yet. Reads and aligns that write files land in <span class="mono">backups/ews/</span>.</p>`}<p class="small muted" style="margin-top:8px">Always keep these. A standalone swap gone wrong is recoverable only if you backed up before touching the module.</p></div>`;
+}
 
 // ------------------------------------------------------- manual-auth tools
 PAGES.manual = async (m) => {
