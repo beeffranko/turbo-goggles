@@ -346,7 +346,13 @@ def encode_cells(it, data: bytearray, xdf, cells):
             new = (old | m) if float(c["value"]) else (old & ~m)
         else:
             compile_eq(z["eq"])  # raises EqError if unusable
-            new = inverse(z["eq"], float(c["value"]), lo, hi)
+            target = float(c["value"])
+            new = inverse(z["eq"], target, lo, hi)
+            if c.get("round") == "down":  # never store more than asked (limits, cut thresholds)
+                f = _conv(z["eq"])[0]
+                cands = [n for n in (new - 1, new, new + 1) if lo <= n <= hi and f(n) is not None and f(n) <= target + 1e-9]
+                if cands:
+                    new = max(cands, key=f)
         if new != old:
             struct.pack_into(fmt, data, o, new)
             changes.append({"r": r, "c": k, "offset": f"0x{o:X}", "old": old, "new": new})

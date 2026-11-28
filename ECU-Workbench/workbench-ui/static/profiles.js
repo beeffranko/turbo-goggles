@@ -7,11 +7,11 @@
   const BLANK = {
     name: "", ecu: "ms43x", notes: "",
     engine: { preset: "m54b30", displacement_cc: 2978.5, cylinders: 6 },
-    injectors: { preset: "m54b30_stock", flow_cc_min: 272, rated_bar: 3.5 },
+    injectors: { preset: "m54b30_stock", flow_cc_min: 272, rated_bar: 3.5, deadtime: "" },
     fuel: { preset: "ron98", pressure_bar: 3.5, flex: false, density_kg_dm3: 0.72, stoich_afr: 14.7 },
     load: { source: "maf", map_sensor: { v1: "", kpa1: "", v2: "", kpa2: "" } },
-    boost: { mode: "off", overboost_kpa: "" },
-    limits: { limiter: "fuel", launch: "off", launch_rpm: "" },
+    boost: { mode: "off", overboost_kpa: "", targets_kpa: "" },
+    limits: { limiter: "fuel", launch: "off", launch_rpm: "", transmission: "mt", rev_soft_rpm: "", rev_hard_rpm: "" },
     gearbox: { type: "", ratios: "", final_drive: "", shared_with_tcu: true },
     source: { origin: "local" },
   };
@@ -28,6 +28,7 @@
       ["injectors.preset", "Preset", "select:injectors"],
       ["injectors.flow_cc_min", "Flow (cc/min)", "number"],
       ["injectors.rated_bar", "…rated at (bar)", "number"],
+      ["injectors.deadtime", "Dead time V:ms (data sheet)", "text"],
     ]],
     ["Fuel", [
       ["fuel.preset", "Fuel", "select:fuels"],
@@ -45,12 +46,16 @@
     ]],
     ["Boost", [
       ["boost.mode", "Boost control", "select:boost"],
+      ["boost.targets_kpa", "Target kPa abs per gear (1 or 6 values)", "text"],
       ["boost.overboost_kpa", "Overboost cut (kPa abs)", "number"],
     ]],
     ["Limits & features", [
       ["limits.limiter", "Rev limiter", "select:limiter"],
       ["limits.launch", "Launch control", "select:launch"],
       ["limits.launch_rpm", "Launch rpm", "number"],
+      ["limits.transmission", "Transmission", "select:trans"],
+      ["limits.rev_soft_rpm", "Soft rev limit (rpm)", "number"],
+      ["limits.rev_hard_rpm", "Hard rev limit (rpm)", "number"],
     ]],
     ["Gearbox (shared with TCU Workbench)", [
       ["gearbox.type", "Gearbox", "text"],
@@ -62,6 +67,7 @@
     load: [["maf", "MAF"], ["map", "MAP (speed density)"], ["alpha_n", "Alpha-N (TPS)"]],
     boost: [["off", "Off (N/A)"], ["fixed", "Fixed duty cycle"], ["closed_loop", "Closed loop"]],
     limiter: [["fuel", "Fuel cut"], ["ignition", "Ignition cut"]],
+    trans: [["mt", "Manual"], ["at", "Automatic"]],
     launch: [["off", "Off"], ["clutch", "Clutch pressed"], ["clutch_cruise", "Cruise LED + clutch"]],
     ecu: [["ms43x", "MS43X001 (MS43 standalone)"], ["me7", "ME7.x (KRKTE)"]],
   };
@@ -176,7 +182,7 @@
     if (!confirm("Write these changes into the working copy?")) return;
     try {
       const j = await post("/api/profiles/apply", { profile: P, xdf: $("#pfXdf").value, bin: $("#pfBin").value });
-      toast(`Applied ${j.applied.length} items. Record: ${j.record.split("/").pop()}`);
+      toast(`Applied ${j.applied.length} items${j.checksums ? " · " + j.checksums : ""}`);
       $("#pfPreview").click();
     } catch (e) { toast(e.message); }
   };
