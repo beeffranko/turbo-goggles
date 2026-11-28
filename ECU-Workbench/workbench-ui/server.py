@@ -567,6 +567,164 @@ def eeprom_patch(req: EepromPatchReq):
     }
 
 
+# ----------------------------------------------------------------------------
+# Real photos: user-supplied images per diagram slot + clickable pin markers,
+# plus optional openly-licensed reference photos from Wikimedia Commons.
+# ----------------------------------------------------------------------------
+IMG_DIR = STATIC / "img"
+USER_IMG = IMG_DIR / "user"
+REF_IMG = IMG_DIR / "ref"
+PHOTO_META = IMG_DIR / "photos.json"
+PHOTO_SLOTS = {
+    "me7_connector": "ME7.5 121-pin connector (harness side)",
+    "me7_pcb": "ME7.5 opened PCB (top view)",
+    "me7_flash": "29F800BB flash chip close-up (pin 1 dot + pin 24)",
+    "ms43_connectors": "MS43 X60001 / X60004 connectors",
+    "obd2": "OBD2 female port / cable",
+}
+IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+# Commons search terms per slot (generic reference photos; may not match your exact unit)
+REF_QUERIES = {
+    "me7_pcb": "Bosch Motronic ME7 circuit board",
+    "me7_flash": "AM29F800 TSOP flash",
+    "me7_connector": "Bosch ECU 121 pin connector",
+    "ms43_connectors": "Siemens MS43 DME",
+    "obd2": "OBD-II connector",
+}
+
+
+def _photo_meta() -> dict:
+    try:
+        return json.loads(PHOTO_META.read_text())
+    except Exception:
+        return {}
+
+
+def _save_photo_meta(m: dict):
+    IMG_DIR.mkdir(parents=True, exist_ok=True)
+    PHOTO_META.write_text(json.dumps(m, indent=2))
+
+
+@app.get("/api/photos")
+def photos():
+    meta = _photo_meta()
+    out = {}
+    for slot, title in PHOTO_SLOTS.items():
+        m = meta.get(slot, {})
+        img = m.get("file")
+        if img and not (STATIC / img).exists():
+            img = None
+        out[slot] = {"title": title, "url": f"/static/{img}?v={int((STATIC / img).stat().st_mtime)}" if img else None,
+                     "source": m.get("source", "user" if img else None), "credit": m.get("credit"),
+                     "markers": m.get("markers", [])}
+    return out
+
+
+@app.post("/api/photos/{slot}")
+async def upload_photo(slot: str, file: UploadFile = File(...)):
+    if slot not in PHOTO_SLOTS:
+        raise HTTPException(404, "unknown slot")
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in IMG_EXT:
+        raise HTTPException(400, "image must be jpg/png/webp/gif")
+    data = await file.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(400, "image larger than 15 MB")
+    USER_IMG.mkdir(parents=True, exist_ok=True)
+    for old in USER_IMG.glob(slot + ".*"):
+        old.unlink()
+    dest = USER_IMG / f"{slot}{ext}"
+    dest.write_bytes(data)
+    meta = _photo_meta()
+    meta[slot] = {"file": str(dest.relative_to(STATIC)).replace("\\", "/"), "source": "user",
+                  "credit": None, "markers": []}
+    _save_photo_meta(meta)
+    return {"slot": slot, "saved": meta[slot]["file"]}
+
+
+class MarkersReq(BaseModel):
+    markers: list[dict]   # [{"x":0.42,"y":0.61,"label":"pin 24","color":"#f85149"}]
+
+
+@app.post("/api/photos/{slot}/markers")
+def save_markers(slot: str, req: MarkersReq):
+    meta = _photo_meta()
+    if slot not in meta:
+        raise HTTPException(404, "no photo in this slot")
+    clean = []
+    for m in req.markers[:200]:
+        try:
+            clean.append({"x": max(0.0, min(1.0, float(m["x"]))), "y": max(0.0, min(1.0, float(m["y"]))),
+                          "label": str(m.get("label", ""))[:60], "color": str(m.get("color", "#f85149"))[:16]})
+        except Exception:
+            continue
+    meta[slot]["markers"] = clean
+    _save_photo_meta(meta)
+    return {"slot": slot, "markers": len(clean)}
+
+
+@app.delete("/api/photos/{slot}")
+def delete_photo(slot: str):
+    meta = _photo_meta()
+    m = meta.pop(slot, None)
+    if m and m.get("file", "").startswith(("img/user/", "img/ref/")):
+        f = STATIC / m["file"]
+        if f.exists():
+            f.unlink()
+    _save_photo_meta(meta)
+    return {"slot": slot, "removed": bool(m)}
+
+
+def _strip_html(s: str) -> str:
+    import re
+    return re.sub(r"<[^>]+>", "", s or "").strip()
+
+
+@app.post("/api/photos/{slot}/reference")
+def fetch_reference(slot: str):
+    """Search Wikimedia Commons for an openly licensed reference photo for this slot."""
+    import urllib.parse
+    import urllib.request
+    if slot not in REF_QUERIES:
+        raise HTTPException(404, "unknown slot")
+    q = urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search", "gsrnamespace": "6",
+        "gsrsearch": REF_QUERIES[slot] + " filetype:bitmap", "gsrlimit": "5",
+        "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": "1600"})
+    hdr = {"User-Agent": "ecu-workbench/1.0 (local bench tool)"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(
+                "https://commons.wikimedia.org/w/api.php?" + q, headers=hdr), timeout=20) as r:
+            pages = json.loads(r.read().decode()).get("query", {}).get("pages", {})
+    except Exception as e:
+        raise HTTPException(502, f"Wikimedia Commons unreachable ({str(e)[:100]}). "
+                                 f"Grab a photo in your browser and drop it on the panel instead.")
+    results = sorted(pages.values(), key=lambda p: p.get("index", 99))
+    for p in results:
+        ii = (p.get("imageinfo") or [{}])[0]
+        url = ii.get("thumburl") or ii.get("url")
+        em = ii.get("extmetadata", {})
+        lic = _strip_html(em.get("LicenseShortName", {}).get("value", ""))
+        if not url or not lic:
+            continue
+        artist = _strip_html(em.get("Artist", {}).get("value", "")) or "unknown"
+        ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
+        if ext not in IMG_EXT:
+            continue
+        REF_IMG.mkdir(parents=True, exist_ok=True)
+        dest = REF_IMG / f"{slot}{ext}"
+        with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=60) as r:
+            dest.write_bytes(r.read())
+        meta = _photo_meta()
+        meta[slot] = {"file": str(dest.relative_to(STATIC)).replace("\\", "/"), "source": "wikimedia",
+                      "credit": {"title": p.get("title"), "artist": artist, "license": lic,
+                                 "page": ii.get("descriptionurl")},
+                      "markers": []}
+        _save_photo_meta(meta)
+        return {"slot": slot, "credit": meta[slot]["credit"]}
+    raise HTTPException(404, "no openly licensed match found on Commons — drop your own photo instead")
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 if __name__ == "__main__":

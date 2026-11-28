@@ -1,0 +1,21 @@
+/* ---- real-photo panels ---- */
+.viz{border:1px solid var(--line);border-radius:8px;background:#0a0d12;margin-bottom:10px;overflow:hidden}
+.vizbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.viz .diagram{border:0;border-radius:0}
+.viz.mode-photo .diagramWrap,.viz.mode-diagram .stage{display:none}
+.stage{position:relative;min-height:220px;display:grid;place-items:center}
+.stage img{display:block;width:100%;height:auto;user-select:none}
+.stage.marking{cursor:crosshair}
+.drop{padding:28px 16px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:8px;margin:12px;cursor:pointer;width:calc(100% - 24px)}
+.stage.over .drop,.stage.over{border-color:var(--acc);background:#1f6feb14}
+.mk{position:absolute;transform:translate(-7px,-50%);display:flex;align-items:center;gap:4px;cursor:pointer}
+.mk .dot{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #0008,0 0 10px currentColor;background:currentColor;flex:none}
+.mk .tx{background:#000c;color:#fff;font:600 11px ui-monospace,monospace;padding:2px 6px;border-radius:4px;white-space:nowrap;border-left:3px solid currentColor}
+.vizTools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.vizTools .btn{padding:5px 10px;font-size:12px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{font:11px ui-monospace,monospace;padding:3px 8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);cursor:pointer}
+.chip.on{outline:2px solid currentColor}
+.credit{font-size:11px;color:var(--mut);padding:0 10px 8px}
+.credit:empty{display:none}
+.credit a{color:var(--acc)}
