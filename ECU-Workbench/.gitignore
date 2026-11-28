@@ -1,0 +1,31 @@
+# Cloned upstream repos & build outputs — fetched by setup.sh / setup.ps1
+ME7.5/tools/ME7Sum/
+ME7.5/tools/ME7Sum-release/
+ME7.5/tools/ecuxplot/
+ME7.5/tools/bin/
+ME7.5/firmware-hanicore/HaniCore/
+MS43/xdf-bins/ms43/
+MS43/flasher/MS43X-Custom-Firmware/
+MS43/flasher/ms4x_flasher/
+# Personal dumps / tunes / local config
+ME7.5/backups/*
+MS43/backups/*
+ME7.5/xdf-bins/*
+!*/backups/.gitkeep
+!ME7.5/xdf-bins/.gitkeep
+!ME7.5/xdf-bins/README.md
+workbench-ui/config.json
+workbench-ui/static/data/pinouts.local.json
+__pycache__/
+.venv/
+ME7.5/tools/ME7Sum-release/
+MS43/flasher/MS43X-release/
+MS43/flasher/ms4x_flasher-release/
+workbench-ui/static/img/user/
+workbench-ui/static/img/ref/
+workbench-ui/static/img/photos.json
+workcopies.json
+profiles/
+ME7.5/tools/C167BootTool/
+MS43/flash-ready/
+flash-log.jsonl
